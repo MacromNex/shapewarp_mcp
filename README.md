@@ -52,21 +52,25 @@ SHAPEwarp MCP provides tools for analyzing RNA secondary structure through SHAPE
 - Python 3.10+
 - Git (for cloning)
 
-### Create Environment
+### Quick Setup
 
-Please strictly follow the information in `reports/step3_environment.md` to obtain the procedure to setup the environment. An example workflow is shown below.
+The easiest way to set up the environment is using the provided setup script:
 
 ```bash
-# Navigate to the MCP directory
-cd /home/xux/Desktop/NucleicMCP/NucleicMCP/tool-mcps/shapewarp_mcp
+cd shapewarp_mcp
+bash quick_setup.sh
+```
 
-# Create conda environment (use mamba if available)
+This will automatically create the environment and install all dependencies.
+
+### Manual Installation (Alternative)
+
+If you prefer manual installation:
+
+```bash
+# Create conda environment
 mamba create -p ./env python=3.10 -y
-# or: conda create -p ./env python=3.10 -y
-
-# Activate environment
 mamba activate ./env
-# or: conda activate ./env
 
 # Install dependencies
 pip install fastmcp loguru click pandas numpy tqdm matplotlib seaborn scipy scikit-learn --ignore-installed
