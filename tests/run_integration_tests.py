@@ -8,15 +8,25 @@ synchronous and asynchronous functionality.
 
 import json
 import subprocess
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, Any, List
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+# Make the project importable no matter which directory this script is run from.
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+
 class MCPTestRunner:
     def __init__(self, server_path: str):
         self.server_path = Path(server_path)
-        self.project_root = self.server_path.parent
+        if not self.server_path.is_absolute():
+            self.server_path = PROJECT_ROOT / self.server_path
+        self.project_root = self.server_path.parent.parent
         self.results = {
             "test_date": datetime.now().isoformat(),
             "server_path": str(server_path),
@@ -36,11 +46,12 @@ class MCPTestRunner:
 
     def log_test(self, test_name: str, status: str, details: Dict[str, Any]) -> None:
         """Log test result."""
-        self.results["tests"][test_name] = {
-            "status": status,
-            "timestamp": datetime.now().isoformat(),
-            **details
-        }
+        # ``details`` may itself carry a "status" key (the payload status of the
+        # tool under test); it must not clobber the test verdict.
+        entry = dict(details)
+        entry["status"] = status
+        entry["timestamp"] = datetime.now().isoformat()
+        self.results["tests"][test_name] = entry
         print(f"{'✅' if status == 'passed' else '❌'} {test_name}: {status}")
         if status != "passed" and "error" in details:
             print(f"   Error: {details['error']}")
@@ -49,7 +60,7 @@ class MCPTestRunner:
         """Test that server starts without errors."""
         try:
             result = subprocess.run(
-                ["python", "-c", f"from src.server import mcp; print('Server OK')"],
+                [sys.executable, "-c", "from src.server import mcp; print('Server OK')"],
                 cwd=self.project_root,
                 capture_output=True,
                 text=True,
@@ -99,7 +110,10 @@ class MCPTestRunner:
     def test_sync_tool(self, tool_name: str, params: Dict[str, Any]) -> bool:
         """Test a synchronous tool by direct import."""
         try:
-            from src.server import mcp
+            from src.server import (
+                search_shape_profiles, convert_database_format,
+                analyze_reactivity_profiles,
+            )
 
             # This is a simplified test - in real usage, tools would be called via MCP
             # We test that the underlying functions work correctly
@@ -117,7 +131,7 @@ class MCPTestRunner:
             self.log_test(f"sync_tool_{tool_name}",
                          "passed" if success else "failed",
                          {"params": params, "result_keys": list(result.keys()),
-                          "status": result.get("status")})
+                          "payload_status": result.get("status")})
             return success
 
         except Exception as e:
@@ -128,7 +142,10 @@ class MCPTestRunner:
     def test_submit_workflow(self, tool_name: str, params: Dict[str, Any]) -> bool:
         """Test submit -> status -> result workflow."""
         try:
-            from src.server import mcp
+            from src.server import (
+                submit_shape_search, submit_database_conversion,
+                submit_reactivity_analysis, get_job_status,
+            )
 
             # Submit job
             if tool_name == "submit_shape_search":
@@ -172,21 +189,14 @@ class MCPTestRunner:
         print("🧪 Starting SHAPEwarp MCP Integration Tests")
         print("=" * 50)
 
-        # Import tools for testing
+        # Import tools for testing (cwd is irrelevant: PROJECT_ROOT is on sys.path)
         import os
-        import sys
         old_cwd = os.getcwd()
         os.chdir(str(self.project_root))
-        sys.path.insert(0, str(self.project_root))
-
         try:
-            from src.server import (
-                search_shape_profiles, convert_database_format, analyze_reactivity_profiles,
-                submit_shape_search, submit_database_conversion, submit_reactivity_analysis,
-                get_job_status, get_job_result, get_job_log, cancel_job, list_jobs
-            )
-        finally:
             os.chdir(old_cwd)
+        except OSError:
+            pass
 
         # Test 1: Server startup
         print("\n📡 Testing Server Startup...")
@@ -235,6 +245,8 @@ class MCPTestRunner:
         # Test 5: Error handling
         print("\n❗ Testing Error Handling...")
         try:
+            from src.server import search_shape_profiles
+
             result = search_shape_profiles(
                 query_file="/nonexistent/file.txt",
                 database_file=self.test_files["database"],
@@ -250,6 +262,8 @@ class MCPTestRunner:
         # Test 6: Job management
         print("\n📋 Testing Job Management...")
         try:
+            from src.server import list_jobs
+
             jobs_result = list_jobs()
             job_mgmt_success = isinstance(jobs_result, dict)
             self.log_test("job_management",
@@ -292,11 +306,14 @@ if __name__ == "__main__":
     runner = MCPTestRunner("src/server.py")
     results = runner.run_all_tests()
 
-    # Save results
-    results_dir = Path("reports")
+    # Save results next to the other throw-away test artifacts (test_results/ is gitignored).
+    results_dir = PROJECT_ROOT / "test_results"
     results_dir.mkdir(exist_ok=True)
 
     with open(results_dir / "integration_test_results.json", "w") as f:
         json.dump(results, f, indent=2)
+
+    # Exit code is a machine contract: a failing suite must not report success.
+    sys.exit(0 if results["summary"]["ready_for_production"] else 1)
 
     print(f"\n📄 Results saved to: {results_dir / 'integration_test_results.json'}")
