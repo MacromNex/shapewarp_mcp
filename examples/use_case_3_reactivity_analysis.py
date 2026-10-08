@@ -337,9 +337,18 @@ def create_reactivity_plots(entry, output_dir):
         else:
             colors.append('blue')  # Low reactivity (structured)
 
-    # Plot as a heatmap-style representation
+    # Plot as a heatmap-style representation. imshow cannot take colour
+    # *names* directly (it failed with "Image data of dtype <U6 cannot be
+    # converted to float"), so map them onto a 4-colour ListedColormap.
     if len(colors) > 0:
-        ax4.imshow([colors], aspect='auto', extent=[1, len(sequence), -0.5, 0.5])
+        from matplotlib.colors import ListedColormap
+        colour_codes = {'gray': 0, 'blue': 1, 'orange': 2, 'red': 3}
+        ax4.imshow(
+            [[colour_codes[c] for c in colors]],
+            aspect='auto', extent=[1, len(sequence), -0.5, 0.5],
+            cmap=ListedColormap(['gray', 'blue', 'orange', 'red']),
+            vmin=-0.5, vmax=3.5,
+        )
 
         # Add structured region annotations
         for region in structured_regions:
