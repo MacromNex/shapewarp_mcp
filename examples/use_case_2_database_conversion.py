@@ -19,6 +19,11 @@ import numpy as np
 from pathlib import Path
 from loguru import logger
 
+# Resolve the bundled demo data relative to the repository root so the
+# documented "cd examples && python use_case_X.py" form works.
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
 def parse_arguments():
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(
@@ -27,7 +32,7 @@ def parse_arguments():
     parser.add_argument(
         "--input", "-i",
         type=str,
-        default="examples/data/test_db.xml",
+        default=str(_REPO_ROOT / "examples/data/test_db.xml"),
         help="Path to input XML database file"
     )
     parser.add_argument(

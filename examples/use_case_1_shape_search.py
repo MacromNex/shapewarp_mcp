@@ -18,6 +18,11 @@ import numpy as np
 from pathlib import Path
 from loguru import logger
 
+# Resolve the bundled demo data relative to the repository root so the
+# documented "cd examples && python use_case_X.py" form works.
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
 def parse_arguments():
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(
@@ -26,13 +31,13 @@ def parse_arguments():
     parser.add_argument(
         "--query", "-q",
         type=str,
-        default="examples/data/query.txt",
+        default=str(_REPO_ROOT / "examples/data/query.txt"),
         help="Path to query file containing RNA sequence and SHAPE reactivities"
     )
     parser.add_argument(
         "--database", "-d",
         type=str,
-        default="examples/data/test.db",
+        default=str(_REPO_ROOT / "examples/data/test.db"),
         help="Path to database file containing reference RNA structures"
     )
     parser.add_argument(

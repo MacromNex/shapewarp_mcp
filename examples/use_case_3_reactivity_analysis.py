@@ -19,6 +19,11 @@ import seaborn as sns
 from pathlib import Path
 from loguru import logger
 
+# Resolve the bundled demo data relative to the repository root so the
+# documented "cd examples && python use_case_X.py" form works.
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
 def parse_arguments():
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(
@@ -27,7 +32,7 @@ def parse_arguments():
     parser.add_argument(
         "--input", "-i",
         type=str,
-        default="examples/data/query.txt",
+        default=str(_REPO_ROOT / "examples/data/query.txt"),
         help="Path to query file containing RNA sequences and SHAPE reactivities"
     )
     parser.add_argument(
