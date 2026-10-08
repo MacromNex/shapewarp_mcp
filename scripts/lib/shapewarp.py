@@ -69,24 +69,64 @@ def _build_env(binary: str) -> dict:
     return env
 
 
+#: The real binary writes a tab-separated table with these headers
+#: (``Query  DB field  Qstart  Qend  Dstart  Dend  Qseed  Dseed  Score  P-value
+#: E-value`` plus a trailing unnamed status column). Map them onto the column
+#: names the mock path / README use.
+COLUMN_ALIASES = {
+    "query": "query",
+    "db field": "db_entry",
+    "db_field": "db_entry",
+    "db_entry": "db_entry",
+    "qstart": "query_start",
+    "qend": "query_end",
+    "query_start": "query_start",
+    "query_end": "query_end",
+    "dstart": "db_start",
+    "dend": "db_end",
+    "db_start": "db_start",
+    "db_end": "db_end",
+    "qseed": "query_seed",
+    "dseed": "db_seed",
+    "query_seed": "query_seed",
+    "db_seed": "db_seed",
+    "score": "score",
+    "p-value": "pvalue",
+    "p_value": "pvalue",
+    "pvalue": "pvalue",
+    "e-value": "evalue",
+    "e_value": "evalue",
+    "evalue": "evalue",
+    "status": "status",
+}
+
+
 def parse_results_file(results_path: Union[str, Path]) -> pd.DataFrame:
-    """Parse a SHAPEwarp ``results.out`` table into a DataFrame."""
+    """Parse a SHAPEwarp ``results.out`` table into a canonical DataFrame."""
     results_path = Path(results_path)
     if not results_path.exists():
         raise FileNotFoundError(f"SHAPEwarp produced no results file: {results_path}")
 
-    df = pd.read_csv(
-        results_path, sep=r"\s+", skipinitialspace=True, engine="python",
-    )
-    # Normalise the header (upstream writes a leading space and mixed case).
-    df.columns = [str(c).strip().lower().replace("-", "_") for c in df.columns]
+    # Upstream writes TSV with a trailing tab (the status column has no name);
+    # fall back to whitespace for hand-written fixtures.
+    df = pd.read_csv(results_path, sep="\t", engine="python", skipinitialspace=True)
+    if df.shape[1] <= 1:
+        df = pd.read_csv(results_path, sep=r"\s+", skipinitialspace=True, engine="python")
+
+    columns = [str(c).strip() for c in df.columns]
+    if columns and columns[-1].lower().startswith("unnamed"):
+        # the trailing, unnamed field holds the significance symbol
+        columns[-1] = "status"
+    mapped = [COLUMN_ALIASES.get(c.lower(), c.lower()) for c in columns]
+    df.columns = mapped
+
     missing = [c for c in RESULT_COLUMNS if c not in df.columns]
     if missing:
         raise ValueError(
-            f"Unexpected SHAPEwarp results format {list(df.columns)}; "
-            f"missing {missing}"
+            f"Unexpected SHAPEwarp results format {columns}; missing {missing}"
         )
-    return df[RESULT_COLUMNS]
+    df = df.dropna(how="all")
+    return df[RESULT_COLUMNS].reset_index(drop=True)
 
 
 def run_shapewarp_search(
