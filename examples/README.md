@@ -84,16 +84,17 @@ python use_case_3_reactivity_analysis.py \
 - **Usage**: Primary test data for all use cases
 
 #### `test.db`
-- **Purpose**: Binary format database for similarity searches
-- **Format**: SHAPEwarp native binary format
-- **Content**: Reference RNA sequences with reactivity profiles
+- **Purpose**: Native database for similarity searches
+- **Format**: SHAPEwarp native DB format (as shipped in upstream `test_data/`)
+- **Content**: the `16S_Bsubtilis` reference used by the README's example search
 - **Usage**: Database target for similarity searches
 
 #### `test_db.xml`
-- **Purpose**: XML format database with full metadata
+- **Purpose**: XML database for conversion/analysis examples
 - **Format**: SHAPEwarp XML format
-- **Content**: Same data as test.db but with organism, probe, and experimental metadata
-- **Usage**: Database conversion and analysis examples
+- **Content**: one transcript, `Saccharomyces.cerevisiae_rc:URS00005F2C2D_18S`
+  (1924 nt) - **not** the same data as `test.db`
+- **Usage**: Database conversion and analysis examples (`--dump-db`, csv/json export)
 
 ### Validation Data Files
 
