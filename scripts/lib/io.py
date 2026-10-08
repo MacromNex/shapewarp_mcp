@@ -173,6 +173,45 @@ def save_dataframe(df: pd.DataFrame, file_path: Union[str, Path],
 
 
 
+#: Top-level sections used by the shipped configs/*.json files. Values inside
+#: these sections are lifted to the flat keys the scripts read.
+CONFIG_SECTIONS = (
+    "search", "mock_settings", "conversion", "analysis", "processing",
+    "output", "classification", "validation", "general",
+    "reactivity_processing", "paths",
+)
+
+
+def flatten_config(raw: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Flatten the documented nested config sections into flat keys.
+
+    The shipped ``configs/*.json`` files group settings under sections such as
+    ``search``/``analysis``/``output``, but the scripts read flat keys. Without
+    this the ``--config`` flag is silently ignored. Explicit top-level scalars
+    win over values nested in a section; deeper dicts (e.g.
+    ``classification.labels``) are left untouched.
+    """
+    if not raw:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError("configuration must be a JSON object")
+
+    flat: Dict[str, Any] = {}
+    for section in CONFIG_SECTIONS:
+        block = raw.get(section)
+        if isinstance(block, dict):
+            for key, value in block.items():
+                if key.startswith("_") or isinstance(value, dict):
+                    continue
+                flat.setdefault(key, value)
+
+    for key, value in raw.items():
+        if key.startswith("_") or isinstance(value, dict):
+            continue
+        flat[key] = value
+    return flat
+
+
 def to_jsonable(obj: Any) -> Any:
     """Recursively convert pandas/numpy objects into JSON-serialisable values.
 

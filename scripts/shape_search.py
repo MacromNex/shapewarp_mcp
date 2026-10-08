@@ -29,7 +29,7 @@ import numpy as np
 import sys
 SCRIPT_DIR = Path(__file__).parent
 sys.path.insert(0, str(SCRIPT_DIR))
-from lib.io import save_json, parse_shape_query_file, save_dataframe, validate_shape_data, to_jsonable
+from lib.io import flatten_config, save_json, parse_shape_query_file, save_dataframe, validate_shape_data, to_jsonable
 from lib.utils import generate_mock_search_results
 
 # ==============================================================================
@@ -79,7 +79,7 @@ def run_shape_search(
     # Setup
     query_file = Path(query_file)
     database_file = Path(database_file)
-    config = {**DEFAULT_CONFIG, **(config or {}), **kwargs}
+    config = {**DEFAULT_CONFIG, **flatten_config(config), **kwargs}
 
     if not query_file.exists():
         raise FileNotFoundError(f"Query file not found: {query_file}")
@@ -213,16 +213,17 @@ def main():
         help='Configuration file (JSON)'
     )
     parser.add_argument(
-        '--max-reactivity', type=float, default=1.0,
-        help='Maximum value to which reactivities will be capped'
+        '--max-reactivity', type=float, default=None,
+        help='Maximum value to which reactivities will be capped '
+             '(default: config value or 1.0)'
     )
     parser.add_argument(
-        '--max-align-overlap', type=float, default=0.5,
-        help='Maximum alignment overlap fraction'
+        '--max-align-overlap', type=float, default=None,
+        help='Maximum alignment overlap fraction (default: config value or 0.5)'
     )
     parser.add_argument(
-        '--use-mock', action='store_true', default=True,
-        help='Use mock search results (default: True for MCP compatibility)'
+        '--use-mock', action=argparse.BooleanOptionalAction, default=None,
+        help='Use mock search results (default: config value or True)'
     )
 
     parser.add_argument(
@@ -239,10 +240,14 @@ def main():
             config = json.load(f)
 
     # Override config with CLI arguments
+    # Only forward options the user actually passed, otherwise the argparse
+    # defaults would silently clobber values coming from --config.
     cli_overrides = {
-        "max_reactivity": args.max_reactivity,
-        "max_align_overlap": args.max_align_overlap,
-        "use_mock": args.use_mock
+        key: value for key, value in {
+            "max_reactivity": args.max_reactivity,
+            "max_align_overlap": args.max_align_overlap,
+            "use_mock": args.use_mock,
+        }.items() if value is not None
     }
 
     try:

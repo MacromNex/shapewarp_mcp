@@ -29,7 +29,7 @@ import numpy as np
 import sys
 SCRIPT_DIR = Path(__file__).parent
 sys.path.insert(0, str(SCRIPT_DIR))
-from lib.io import parse_xml_database, save_dataframe, save_json, to_jsonable
+from lib.io import flatten_config, parse_xml_database, save_dataframe, save_json, to_jsonable
 from lib.utils import create_mock_binary_database
 
 # ==============================================================================
@@ -74,7 +74,7 @@ def run_database_conversion(
     """
     # Setup
     input_file = Path(input_file)
-    config = {**DEFAULT_CONFIG, **(config or {}), **kwargs}
+    config = {**DEFAULT_CONFIG, **flatten_config(config), **kwargs}
 
     if not input_file.exists():
         raise FileNotFoundError(f"Input file not found: {input_file}")
@@ -321,16 +321,17 @@ def main():
         help='Configuration file (JSON)'
     )
     parser.add_argument(
-        '--analyze-only', action='store_true',
+        '--analyze-only', action='store_true', default=None,
         help='Only analyze the input file without conversion'
     )
     parser.add_argument(
-        '--max-reactivity', type=float, default=1.0,
-        help='Maximum value to which reactivities will be capped'
+        '--max-reactivity', type=float, default=None,
+        help='Maximum value to which reactivities will be capped '
+             '(default: config value or 1.0)'
     )
     parser.add_argument(
-        '--use-mock', action='store_true', default=True,
-        help='Use mock conversion (default: True for MCP compatibility)'
+        '--use-mock', action=argparse.BooleanOptionalAction, default=None,
+        help='Use the mock conversion (default: config value or True)'
     )
 
     parser.add_argument(
@@ -347,10 +348,14 @@ def main():
             config = json.load(f)
 
     # Override config with CLI arguments
+    # Only forward options the user actually passed; argparse defaults must
+    # not clobber values coming from --config.
     cli_overrides = {
-        "analyze_only": args.analyze_only,
-        "max_reactivity": args.max_reactivity,
-        "use_mock": args.use_mock
+        key: value for key, value in {
+            "analyze_only": args.analyze_only,
+            "max_reactivity": args.max_reactivity,
+            "use_mock": args.use_mock,
+        }.items() if value is not None
     }
 
     try:

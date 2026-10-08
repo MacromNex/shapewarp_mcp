@@ -28,7 +28,7 @@ import numpy as np
 import sys
 SCRIPT_DIR = Path(__file__).parent
 sys.path.insert(0, str(SCRIPT_DIR))
-from lib.io import save_json, parse_shape_query_file, save_dataframe, validate_shape_data, to_jsonable
+from lib.io import flatten_config, save_json, parse_shape_query_file, save_dataframe, validate_shape_data, to_jsonable
 from lib.utils import (
     normalize_reactivities, analyze_reactivity_profile,
     classify_nucleotides, calculate_sliding_window_stats
@@ -78,7 +78,7 @@ def run_reactivity_analysis(
     """
     # Setup
     input_file = Path(input_file)
-    config = {**DEFAULT_CONFIG, **(config or {}), **kwargs}
+    config = {**DEFAULT_CONFIG, **flatten_config(config), **kwargs}
 
     if not input_file.exists():
         raise FileNotFoundError(f"Input file not found: {input_file}")
@@ -273,16 +273,17 @@ def main():
         help='Configuration file (JSON)'
     )
     parser.add_argument(
-        '--normalize', action='store_true',
+        '--normalize', action='store_true', default=None,
         help='Normalize reactivity values to [0, 1] range'
     )
     parser.add_argument(
-        '--max-reactivity', type=float, default=10.0,
-        help='Maximum reactivity value for filtering outliers'
+        '--max-reactivity', type=float, default=None,
+        help='Maximum reactivity value for filtering outliers '
+             '(default: config value or 10.0)'
     )
     parser.add_argument(
-        '--window-size', type=int, default=15,
-        help='Window size for sliding window analysis'
+        '--window-size', type=int, default=None,
+        help='Window size for sliding window analysis (default: config value or 15)'
     )
 
     parser.add_argument(
@@ -299,10 +300,14 @@ def main():
             config = json.load(f)
 
     # Override config with CLI arguments
+    # Only forward options the user actually passed; argparse defaults must
+    # not clobber values coming from --config.
     cli_overrides = {
-        "normalize": args.normalize,
-        "max_reactivity": args.max_reactivity,
-        "window_size": args.window_size
+        key: value for key, value in {
+            "normalize": args.normalize,
+            "max_reactivity": args.max_reactivity,
+            "window_size": args.window_size,
+        }.items() if value is not None
     }
 
     try:
