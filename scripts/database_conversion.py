@@ -29,7 +29,7 @@ import numpy as np
 import sys
 SCRIPT_DIR = Path(__file__).parent
 sys.path.insert(0, str(SCRIPT_DIR))
-from lib.io import parse_xml_database, save_dataframe, save_json
+from lib.io import parse_xml_database, save_dataframe, save_json, to_jsonable
 from lib.utils import create_mock_binary_database
 
 # ==============================================================================
@@ -113,7 +113,7 @@ def run_database_conversion(
         output_dir = Path(output_file).parent
         report_files = generate_analysis_reports(database_info, analysis, output_dir)
 
-    return {
+    return to_jsonable({
         "database_info": database_info,
         "output_file": str(output_path) if output_path else None,
         "analysis": analysis,
@@ -124,7 +124,7 @@ def run_database_conversion(
             "config": config,
             "conversion_method": conversion_method if output_path else None
         }
-    }
+    })
 
 
 def analyze_database_contents(database_info: Dict[str, Any],

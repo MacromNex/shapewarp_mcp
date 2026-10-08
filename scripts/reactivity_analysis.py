@@ -28,7 +28,7 @@ import numpy as np
 import sys
 SCRIPT_DIR = Path(__file__).parent
 sys.path.insert(0, str(SCRIPT_DIR))
-from lib.io import parse_shape_query_file, save_dataframe, validate_shape_data
+from lib.io import parse_shape_query_file, save_dataframe, validate_shape_data, to_jsonable
 from lib.utils import (
     normalize_reactivities, analyze_reactivity_profile,
     classify_nucleotides, calculate_sliding_window_stats
@@ -173,7 +173,7 @@ def run_reactivity_analysis(
         summary_stats_df, nucleotide_classifications_df, sliding_window_df
     )
 
-    return {
+    return to_jsonable({
         "summary_stats": summary_stats_df,
         "nucleotide_classifications": nucleotide_classifications_df,
         "sliding_window_analysis": sliding_window_df,
@@ -185,7 +185,7 @@ def run_reactivity_analysis(
             "config": config
         },
         "analysis_summary": analysis_summary
-    }
+    })
 
 
 def generate_analysis_summary(summary_stats_df: pd.DataFrame,

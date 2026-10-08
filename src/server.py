@@ -16,6 +16,9 @@ MCP_ROOT = SCRIPT_DIR.parent
 SCRIPTS_DIR = MCP_ROOT / "scripts"
 sys.path.insert(0, str(SCRIPT_DIR))
 sys.path.insert(0, str(SCRIPTS_DIR))
+# Make the ``scripts`` package importable regardless of the process CWD
+# (the stdio transport launches the server from an arbitrary directory).
+sys.path.insert(0, str(MCP_ROOT))
 
 from jobs.manager import job_manager
 

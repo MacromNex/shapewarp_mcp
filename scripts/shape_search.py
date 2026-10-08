@@ -29,7 +29,7 @@ import numpy as np
 import sys
 SCRIPT_DIR = Path(__file__).parent
 sys.path.insert(0, str(SCRIPT_DIR))
-from lib.io import parse_shape_query_file, save_dataframe, validate_shape_data
+from lib.io import parse_shape_query_file, save_dataframe, validate_shape_data, to_jsonable
 from lib.utils import generate_mock_search_results
 
 # ==============================================================================
@@ -128,7 +128,7 @@ def run_shape_search(
         output_file = output_dir / "search_results.tsv"
         save_dataframe(results_df, output_file, format="tsv")
 
-    return {
+    return to_jsonable({
         "results": results_df,
         "output_file": str(output_file) if output_file else None,
         "metadata": {
@@ -139,7 +139,7 @@ def run_shape_search(
             "search_method": search_method
         },
         "summary": summary
-    }
+    })
 
 
 def analyze_search_results(results_df: pd.DataFrame,

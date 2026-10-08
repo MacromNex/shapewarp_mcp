@@ -172,6 +172,32 @@ def save_dataframe(df: pd.DataFrame, file_path: Union[str, Path],
         raise ValueError(f"Unsupported format: {format}")
 
 
+
+def to_jsonable(obj: Any) -> Any:
+    """Recursively convert pandas/numpy objects into JSON-serialisable values.
+
+    MCP tool payloads and ``--result-json`` files must be plain JSON, so
+    DataFrames become lists of records, numpy scalars become Python scalars and
+    non-finite floats (NaN/inf) become ``None``.
+    """
+    if obj is None or isinstance(obj, (str, bool, int)):
+        return obj
+    if isinstance(obj, float):
+        return obj if np.isfinite(obj) else None
+    if isinstance(obj, pd.DataFrame):
+        return to_jsonable(obj.to_dict(orient="records"))
+    if isinstance(obj, pd.Series):
+        return to_jsonable(obj.to_list())
+    if isinstance(obj, np.ndarray):
+        return to_jsonable(obj.tolist())
+    if isinstance(obj, np.generic):
+        return to_jsonable(obj.item())
+    if isinstance(obj, dict):
+        return {str(k): to_jsonable(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple, set)):
+        return [to_jsonable(v) for v in obj]
+    return str(obj)
+
 def validate_shape_data(entries: List[Dict[str, Any]]) -> List[str]:
     """
     Validate SHAPE data entries.
