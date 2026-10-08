@@ -9,7 +9,7 @@
 - [x] **Tool Registration**: MCP tools properly decorated with `@mcp.tool()` - ✅ VERIFIED
 
 ### Claude Code Installation ✅
-- [x] **Claude CLI Available**: `/home/xux/.nvm/versions/node/v22.18.0/bin/claude` - ✅ FOUND
+- [x] **Claude CLI Available**: `claude` (on `$PATH`) - ✅ FOUND
 - [x] **MCP Server Registration**: `claude mcp add SHAPEwarp` - ✅ COMPLETED
 - [x] **Registration Verification**: `claude mcp list` shows SHAPEwarp - ✅ CONNECTED
 - [x] **Configuration File**: `~/.claude.json` updated - ✅ VERIFIED

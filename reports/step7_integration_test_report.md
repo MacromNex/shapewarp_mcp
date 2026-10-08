@@ -5,7 +5,7 @@
 - **Server Name**: SHAPEwarp
 - **Server Path**: `src/server.py`
 - **Environment**: `./env`
-- **Claude CLI Version**: Available at `/home/xux/.nvm/versions/node/v22.18.0/bin/claude`
+- **Claude CLI Version**: available as `claude` on `$PATH`
 
 ## Test Results Summary
 
