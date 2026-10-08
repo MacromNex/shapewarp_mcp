@@ -142,6 +142,91 @@ def run_shape_search(
     })
 
 
+def run_batch_shape_search(
+    query_files,
+    database_file: Union[str, Path],
+    output_dir: Optional[Union[str, Path]] = None,
+    config: Optional[Dict[str, Any]] = None,
+    **kwargs
+) -> Dict[str, Any]:
+    """Run :func:`run_shape_search` once per query file and aggregate.
+
+    Each query file gets its own sub-directory under ``output_dir`` named after
+    the file stem; a ``batch_summary.json`` is written next to them. Files that
+    raise are recorded under ``failures`` instead of aborting the run, and the
+    returned ``status`` is ``success``/``partial``/``failed`` so callers can
+    tell "ran to completion" from "succeeded".
+    """
+    if isinstance(query_files, (str, Path)):
+        query_files = [query_files]
+    query_files = [Path(q) for q in query_files]
+
+    out_root = Path(output_dir) if output_dir else None
+    file_results: List[Dict[str, Any]] = []
+    failures: List[Dict[str, Any]] = []
+    total_hits = 0
+    significant_hits = 0
+
+    for query_file in query_files:
+        sub_dir = (out_root / query_file.stem) if out_root else None
+        try:
+            res = run_shape_search(
+                query_file=query_file,
+                database_file=database_file,
+                output_dir=sub_dir,
+                config=config,
+                **kwargs
+            )
+            summary = res["summary"]
+            total_hits += summary.get("total_hits") or 0
+            significant_hits += summary.get("significant_hits") or 0
+            file_results.append({
+                "query_file": str(query_file),
+                "status": "success",
+                "output_file": res.get("output_file"),
+                "total_hits": summary.get("total_hits"),
+                "significant_hits": summary.get("significant_hits"),
+                "best_score": summary.get("best_score"),
+                "best_pvalue": summary.get("best_pvalue"),
+            })
+        except Exception as exc:  # one bad file must not hide the others
+            file_results.append({
+                "query_file": str(query_file),
+                "status": "failed",
+                "error": str(exc),
+            })
+            failures.append({"query_file": str(query_file), "error": str(exc)})
+
+    if not failures:
+        status = "success"
+    elif len(failures) == len(query_files):
+        status = "failed"
+    else:
+        status = "partial"
+
+    result = to_jsonable({
+        "status": status,
+        "num_query_files": len(query_files),
+        "num_succeeded": len(query_files) - len(failures),
+        "num_failed": len(failures),
+        "total_hits": total_hits,
+        "significant_hits": significant_hits,
+        "files": file_results,
+        "failures": failures,
+        "output_dir": str(out_root) if out_root else None,
+        "metadata": {
+            "database_file": str(database_file),
+            "query_files": [str(q) for q in query_files],
+        },
+    })
+
+    if out_root:
+        out_root.mkdir(parents=True, exist_ok=True)
+        save_json(result, out_root / "batch_summary.json")
+
+    return result
+
+
 def analyze_search_results(results_df: pd.DataFrame,
                          config: Dict[str, Any]) -> Dict[str, Any]:
     """
@@ -197,8 +282,9 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
-        '--query', '-q', required=True,
-        help='Path to query file containing RNA sequences and SHAPE reactivities'
+        '--query', '-q', required=True, nargs='+',
+        help='One or more query files containing RNA sequences and SHAPE '
+             'reactivities (several files trigger batch mode)'
     )
     parser.add_argument(
         '--database', '-d', required=True,
@@ -251,9 +337,35 @@ def main():
     }
 
     try:
-        # Run search
+        if len(args.query) > 1:
+            # Batch mode: aggregate per-file summaries and surface failures.
+            result = run_batch_shape_search(
+                query_files=args.query,
+                database_file=args.database,
+                output_dir=args.output,
+                config=config,
+                **cli_overrides
+            )
+            if result["status"] == "success":
+                print(f"✅ Batch search completed: {result['num_succeeded']}/"
+                      f"{result['num_query_files']} files")
+            else:
+                print(f"⚠️ Batch search {result['status']}: "
+                      f"{result['num_succeeded']}/{result['num_query_files']} "
+                      f"files succeeded")
+            print(f"   Total hits: {result['total_hits']}")
+            print(f"   Significant hits: {result['significant_hits']}")
+            for failure in result["failures"]:
+                print(f"   ❌ {failure['query_file']}: {failure['error']}")
+            if result["output_dir"]:
+                print(f"   Per-file results: {result['output_dir']}/<file>/")
+            if args.result_json:
+                save_json(result, args.result_json)
+            return 0 if result["status"] == "success" else 1
+
+        # Single-file mode
         result = run_shape_search(
-            query_file=args.query,
+            query_file=args.query[0],
             database_file=args.database,
             output_dir=args.output,
             config=config,

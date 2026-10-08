@@ -25,6 +25,16 @@ from jobs.manager import job_manager
 # Create MCP server
 mcp = FastMCP("shapewarp")
 
+
+def _mock_flag(use_mock: bool) -> dict:
+    """Map the ``use_mock`` tool argument onto the script CLI switch.
+
+    The scripts expose ``--use-mock/--no-use-mock`` (BooleanOptionalAction), so
+    ``False`` must be sent as an explicit ``--no-use-mock`` flag rather than
+    being dropped from the command line.
+    """
+    return {"use-mock": True} if use_mock else {"no-use-mock": True}
+
 # ==============================================================================
 # Job Management Tools (for async operations)
 # ==============================================================================
@@ -403,6 +413,7 @@ def submit_batch_shape_search(
     input_files: List[str],
     database_file: str,
     output_dir: Optional[str] = None,
+    use_mock: bool = True,
     job_name: Optional[str] = None
 ) -> dict:
     """
@@ -418,6 +429,7 @@ def submit_batch_shape_search(
         input_files: List of query file paths to process
         database_file: Path to database file with reference structures
         output_dir: Directory to save all outputs
+        use_mock: Use mock search results (default: True)
         job_name: Optional name for the batch job
 
     Returns:
@@ -426,29 +438,24 @@ def submit_batch_shape_search(
     Example:
         submit_batch_shape_search(["query1.txt", "query2.txt"], "database.db", "results/batch")
     """
-    from scripts.shape_search import run_shape_search
-    import json
+    if not input_files:
+        return {"status": "error", "error": "input_files must not be empty"}
 
-    # Create a batch job that processes multiple files
-    job_id = f"batch_search_{len(input_files)}_files"
+    script_path = str(SCRIPTS_DIR / "shape_search.py")
 
-    # For now, we'll process files sequentially in the background
-    # In a production system, you might want parallel processing
+    # shape_search.py runs every file listed after a single --query when more
+    # than one is given; the job manager expands the list for cmdline use.
     args = {
-        "input_files": ",".join(input_files),  # Pass as comma-separated string
+        "query": list(input_files),
         "database": database_file,
-        "batch_mode": "true"
+        **_mock_flag(use_mock),
     }
     if output_dir:
         args["output"] = output_dir
 
-    # We would need to create a batch processing script for this
-    # For now, let's submit the first file and note that batch processing would need enhancement
-    script_path = str(SCRIPTS_DIR / "shape_search.py")
-
     return job_manager.submit_job(
         script_path=script_path,
-        args={"query": input_files[0], "database": database_file, "output": output_dir},
+        args=args,
         job_name=job_name or f"batch_search_{len(input_files)}_files"
     )
 
