@@ -70,6 +70,7 @@ If you prefer manual installation:
 ```bash
 # Create conda environment
 mamba create -p ./env python=3.10 -y
+eval "$(mamba shell hook --shell bash)"   # load the hook once per shell
 mamba activate ./env
 
 # Install dependencies
@@ -96,6 +97,7 @@ You can use the scripts directly without MCP for local processing.
 
 ```bash
 # Activate environment
+eval "$(mamba shell hook --shell bash)"   # load the hook once per shell
 mamba activate ./env
 
 # Run SHAPE similarity search
@@ -143,8 +145,10 @@ python scripts/reactivity_analysis.py \
 - `--input, -i`: RNA sequences with SHAPE reactivities (required)
 - `--output, -o`: Output directory for analysis results (default: results/)
 - `--normalize`: Normalize reactivity values (flag)
-- `--window-size`: Sliding window size for analysis (default: 10)
-- `--reactivity-threshold`: Custom threshold for nucleotide classification (optional)
+- `--window-size`: Sliding window size for analysis (default: 15)
+- `--classification-thresholds LOW HIGH`: Reactivity cut-offs for the
+  structured/flexible classification (default: 0.3 0.7; also settable via
+  `--config`)
 
 ---
 
@@ -154,7 +158,7 @@ python scripts/reactivity_analysis.py \
 
 ```bash
 # Install MCP server for Claude Code
-fastmcp install src/server.py --name SHAPEwarp
+fastmcp install claude-code src/server.py --name SHAPEwarp
 ```
 
 ### Option 2: Manual Installation for Claude Code
@@ -175,8 +179,8 @@ Add to `~/.claude/settings.json`:
 {
   "mcpServers": {
     "SHAPEwarp": {
-      "command": "/home/xux/Desktop/NucleicMCP/NucleicMCP/tool-mcps/shapewarp_mcp/env/bin/python",
-      "args": ["/home/xux/Desktop/NucleicMCP/NucleicMCP/tool-mcps/shapewarp_mcp/src/server.py"]
+      "command": "/absolute/path/to/shapewarp_mcp/env/bin/python",
+      "args": ["/absolute/path/to/shapewarp_mcp/src/server.py"]
     }
   }
 }
@@ -249,8 +253,8 @@ Add to `~/.gemini/settings.json`:
 {
   "mcpServers": {
     "SHAPEwarp": {
-      "command": "/home/xux/Desktop/NucleicMCP/NucleicMCP/tool-mcps/shapewarp_mcp/env/bin/python",
-      "args": ["/home/xux/Desktop/NucleicMCP/NucleicMCP/tool-mcps/shapewarp_mcp/src/server.py"]
+      "command": "/absolute/path/to/shapewarp_mcp/env/bin/python",
+      "args": ["/absolute/path/to/shapewarp_mcp/src/server.py"]
     }
   }
 }
@@ -278,8 +282,8 @@ These tools return results immediately (< 1 second):
 | Tool | Description | Parameters |
 |------|-------------|------------|
 | `search_shape_profiles` | Search for similar RNA structures using SHAPE profiles | `query_file`, `database_file`, `output_dir`, `config_file`, `max_reactivity`, `max_align_overlap`, `use_mock` |
-| `convert_database_format` | Convert between database formats and analyze | `input_file`, `output_file`, `config_file`, `output_format` |
-| `analyze_reactivity_profiles` | Analyze SHAPE reactivity with statistics | `input_file`, `output_dir`, `config_file`, `normalize`, `window_size`, `reactivity_threshold` |
+| `convert_database_format` | Convert between database formats and analyze | `input_file`, `output_file`, `config_file`, `output_format`, `use_mock` |
+| `analyze_reactivity_profiles` | Analyze SHAPE reactivity with statistics | `input_file`, `output_dir`, `config_file`, `normalize`, `window_size`, `classification_thresholds` |
 
 ### Long-Running Tasks (Submit API)
 
@@ -287,10 +291,10 @@ These tools return a job_id for tracking (> 10 minutes if large datasets):
 
 | Tool | Description | Parameters |
 |------|-------------|------------|
-| `submit_shape_search` | Background SHAPE profile search | `query_file`, `database_file`, `job_name` |
+| `submit_shape_search` | Background SHAPE profile search | `query_file`, `database_file`, `output_dir`, `config_file`, `use_mock`, `job_name` |
 | `submit_database_conversion` | Background database conversion | `input_file`, `output_file`, `job_name` |
 | `submit_reactivity_analysis` | Background reactivity analysis | `input_file`, `output_dir`, `job_name` |
-| `submit_batch_shape_search` | Batch search multiple query files | `input_files`, `database_file`, `job_name` |
+| `submit_batch_shape_search` | Batch search multiple query files | `input_files`, `database_file`, `output_dir`, `use_mock`, `job_name` |
 
 ### Job Management Tools
 
@@ -428,7 +432,7 @@ The `configs/` directory contains configuration templates:
 | `default_config.json` | Shared default values | General settings, paths, validation |
 | `shape_search_config.json` | Search parameters | max_reactivity (1.0), max_align_overlap (0.5), use_mock (true) |
 | `database_conversion_config.json` | Conversion settings | output_format, analysis options |
-| `reactivity_analysis_config.json` | Analysis parameters | normalize (false), window_size (10), thresholds |
+| `reactivity_analysis_config.json` | Analysis parameters | normalize (false), window_size (15), classification_thresholds ([0.3, 0.7]) |
 
 ### Config Example
 
@@ -451,6 +455,7 @@ The `configs/` directory contains configuration templates:
 ```bash
 # Recreate environment
 mamba create -p ./env python=3.10 -y
+eval "$(mamba shell hook --shell bash)"   # load the hook once per shell
 mamba activate ./env
 pip install fastmcp loguru pandas numpy tqdm
 ```
@@ -477,8 +482,9 @@ claude mcp add SHAPEwarp -- $(pwd)/env/bin/python $(pwd)/src/server.py
 ```bash
 # Test server directly
 python -c "
+import asyncio
 from src.server import mcp
-print('Available tools:', list(mcp.list_tools().keys()))
+print('Available tools:', [t.name for t in asyncio.run(mcp.list_tools())])
 "
 ```
 
@@ -495,6 +501,7 @@ echo "Server path: $(pwd)/src/server.py"
 **Problem:** Script execution fails
 ```bash
 # Test script independently
+eval "$(mamba shell hook --shell bash)"   # load the hook once per shell
 mamba activate ./env
 python scripts/shape_search.py --help
 ```
@@ -540,6 +547,7 @@ cargo build --release
 
 ```bash
 # Activate environment
+eval "$(mamba shell hook --shell bash)"   # load the hook once per shell
 mamba activate ./env
 
 # Run integration tests
@@ -553,7 +561,7 @@ python scripts/shape_search.py --query examples/data/query.txt --database exampl
 
 ```bash
 # Run MCP server in dev mode
-fastmcp dev src/server.py
+fastmcp dev inspector src/server.py
 
 # Test with MCP inspector
 npx @anthropic/mcp-inspector src/server.py
@@ -573,7 +581,7 @@ This project wraps the SHAPEwarp tool. Please refer to the original repository f
 
 ## Credits
 
-Based on [SHAPEwarp](https://github.com/Kobe-UT/SHAPEwarp) - A tool for finding RNA sequences with similar secondary structures using SHAPE reactivity profiles.
+Based on [SHAPEwarp](https://github.com/dincarnato/SHAPEwarp) - A tool for finding RNA sequences with similar secondary structures using SHAPE reactivity profiles.
 
 ---
 
@@ -589,6 +597,7 @@ Based on [SHAPEwarp](https://github.com/Kobe-UT/SHAPEwarp) - A tool for finding 
 
 ```bash
 # Essential commands
+eval "$(mamba shell hook --shell bash)"  # load the hook once per shell
 mamba activate ./env                    # Activate environment
 claude mcp list                        # Check MCP status
 python scripts/shape_search.py --help  # Script help
