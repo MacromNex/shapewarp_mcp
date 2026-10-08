@@ -180,17 +180,20 @@ def main():
         "ready_for_production": passed == total
     }
 
-    # Save results
-    reports_dir = Path("reports")
-    reports_dir.mkdir(exist_ok=True)
+    # Save results next to the other throw-away artifacts. reports/ holds
+    # tracked historical evidence and must not be rewritten by a test run.
+    results_dir = Path(__file__).resolve().parent.parent / "test_results"
+    results_dir.mkdir(exist_ok=True)
 
-    with open(reports_dir / "simple_integration_results.json", "w") as f:
+    with open(results_dir / "simple_integration_results.json", "w") as f:
         json.dump(results, f, indent=2)
 
-    print(f"\n📄 Results saved to: reports/simple_integration_results.json")
+    print(f"\n📄 Results saved to: test_results/simple_integration_results.json")
 
     return passed == total
 
 if __name__ == "__main__":
     success = main()
+    # Exit status is a machine contract: a failing harness must not report 0.
+    sys.exit(0 if success else 1)
     sys.exit(0 if success else 1)
