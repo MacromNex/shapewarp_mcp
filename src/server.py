@@ -383,7 +383,8 @@ def submit_reactivity_analysis(
     if config_file:
         args["config"] = config_file
     if normalize:
-        args["normalize"] = ""  # Boolean flag for CLI
+        # build_script_command emits booleans as bare store_true flags.
+        args["normalize"] = True
     if window_size != 10:
         args["window-size"] = window_size
 

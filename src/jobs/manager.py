@@ -1,13 +1,16 @@
-"""Job management for long-running tasks."""
+"""Job management for long-running SHAPEwarp tasks."""
 
-import uuid
 import json
+import os
 import subprocess
+import sys
 import threading
+import uuid
 from pathlib import Path
 from datetime import datetime
 from typing import Optional, Dict, Any
 from enum import Enum
+
 
 class JobStatus(Enum):
     PENDING = "pending"
@@ -16,6 +19,39 @@ class JobStatus(Enum):
     FAILED = "failed"
     CANCELLED = "cancelled"
 
+
+def build_script_command(script_path: str, args: Dict[str, Any],
+                         python_executable: str = None) -> list:
+    """Build the argv used to run a background script job.
+
+    ``args`` keys are the target script's exact long option names *without* the
+    leading ``--`` (e.g. ``"output-format"`` or ``"window-size"``).
+
+    - ``None`` values are skipped.
+    - Booleans are emitted as bare store_true-style flags (only when true).
+    - Lists/tuples are expanded after a single option (``--query a b c``).
+    - Everything else becomes ``--option value``.
+
+    The interpreter defaults to the one running the server so background jobs
+    use the same environment as the MCP server instead of whatever bare
+    ``python`` happens to be on PATH.
+    """
+    cmd = [python_executable or sys.executable, str(script_path)]
+    for key, value in args.items():
+        if value is None:
+            continue
+        option = f"--{key}"
+        if isinstance(value, bool):
+            if value:
+                cmd.append(option)
+        elif isinstance(value, (list, tuple)):
+            cmd.append(option)
+            cmd.extend(str(v) for v in value)
+        else:
+            cmd.extend([option, str(value)])
+    return cmd
+
+
 class JobManager:
     """Manages asynchronous job execution."""
 
@@ -23,6 +59,7 @@ class JobManager:
         self.jobs_dir = jobs_dir or Path(__file__).parent.parent.parent / "jobs"
         self.jobs_dir.mkdir(parents=True, exist_ok=True)
         self._running_jobs: Dict[str, subprocess.Popen] = {}
+        self._cancelled: set = set()
 
     def submit_job(
         self,
@@ -44,7 +81,6 @@ class JobManager:
         job_dir = self.jobs_dir / job_id
         job_dir.mkdir(parents=True, exist_ok=True)
 
-        # Save job metadata
         metadata = {
             "job_id": job_id,
             "job_name": job_name or f"job_{job_id}",
@@ -58,8 +94,6 @@ class JobManager:
         }
 
         self._save_metadata(job_id, metadata)
-
-        # Start job in background
         self._start_job(job_id, script_path, args, job_dir)
 
         return {
@@ -69,25 +103,22 @@ class JobManager:
         }
 
     def _start_job(self, job_id: str, script_path: str, args: Dict, job_dir: Path):
-        """Start job execution in background thread."""
+        """Start job execution in a background thread."""
         def run_job():
-            metadata = self._load_metadata(job_id)
+            metadata = self._load_metadata(job_id) or {"job_id": job_id}
             metadata["status"] = JobStatus.RUNNING.value
             metadata["started_at"] = datetime.now().isoformat()
             self._save_metadata(job_id, metadata)
 
             try:
-                # Build command
-                cmd = ["python", script_path]
-                for key, value in args.items():
-                    if value is not None:
-                        cmd.extend([f"--{key}", str(value)])
+                cmd = build_script_command(script_path, args)
 
-                # Set output paths
-                output_file = job_dir / "output.json"
-                cmd.extend(["--output", str(output_file)])
+                # Every script accepts --result-json and writes its
+                # machine-readable payload there; the caller's own --output is
+                # never touched.
+                result_file = job_dir / "output.json"
+                cmd.extend(["--result-json", str(result_file)])
 
-                # Run script
                 log_file = job_dir / "job.log"
                 with open(log_file, 'w') as log:
                     process = subprocess.Popen(
@@ -99,7 +130,6 @@ class JobManager:
                     self._running_jobs[job_id] = process
                     process.wait()
 
-                # Update status
                 if process.returncode == 0:
                     metadata["status"] = JobStatus.COMPLETED.value
                 else:
@@ -109,12 +139,16 @@ class JobManager:
             except Exception as e:
                 metadata["status"] = JobStatus.FAILED.value
                 metadata["error"] = str(e)
-                print(f"Job {job_id} failed: {e}")
 
             finally:
+                # Never let a terminated process clobber a recorded cancellation.
+                if job_id in self._cancelled:
+                    metadata["status"] = JobStatus.CANCELLED.value
+                    metadata["error"] = None
                 metadata["completed_at"] = datetime.now().isoformat()
                 self._save_metadata(job_id, metadata)
                 self._running_jobs.pop(job_id, None)
+                self._cancelled.discard(job_id)
 
         thread = threading.Thread(target=run_job, daemon=True)
         thread.start()
@@ -151,16 +185,26 @@ class JobManager:
                 "error": f"Job not completed. Current status: {metadata['status']}"
             }
 
-        # Load output
         job_dir = self.jobs_dir / job_id
         output_file = job_dir / "output.json"
 
         if output_file.exists():
-            with open(output_file) as f:
-                result = json.load(f)
-            return {"status": "success", "result": result}
-        else:
-            return {"status": "error", "error": "Output file not found"}
+            try:
+                with open(output_file) as f:
+                    return {"status": "success", "result": json.load(f)}
+            except json.JSONDecodeError:
+                pass
+
+        # Completed but no structured payload: report what the job produced.
+        return {
+            "status": "success",
+            "result": {
+                "job_directory": str(job_dir),
+                "output_files": sorted(
+                    f.name for f in job_dir.iterdir() if f.is_file()
+                )
+            }
+        }
 
     def get_job_log(self, job_id: str, tail: int = 50) -> Dict[str, Any]:
         """Get log output from a job."""
@@ -181,16 +225,25 @@ class JobManager:
         }
 
     def cancel_job(self, job_id: str) -> Dict[str, Any]:
-        """Cancel a running job."""
-        if job_id in self._running_jobs:
-            self._running_jobs[job_id].terminate()
-            metadata = self._load_metadata(job_id)
-            metadata["status"] = JobStatus.CANCELLED.value
-            metadata["completed_at"] = datetime.now().isoformat()
-            self._save_metadata(job_id, metadata)
-            return {"status": "success", "message": f"Job {job_id} cancelled"}
+        """Cancel a running job and pin its terminal status to 'cancelled'."""
+        process = self._running_jobs.get(job_id)
+        if process is None:
+            return {"status": "error", "error": f"Job {job_id} not running"}
 
-        return {"status": "error", "error": f"Job {job_id} not running"}
+        self._cancelled.add(job_id)
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+        metadata = self._load_metadata(job_id) or {"job_id": job_id}
+        metadata["status"] = JobStatus.CANCELLED.value
+        metadata["error"] = None
+        metadata["completed_at"] = datetime.now().isoformat()
+        self._save_metadata(job_id, metadata)
+        return {"status": "success", "message": f"Job {job_id} cancelled"}
 
     def list_jobs(self, status: Optional[str] = None) -> Dict[str, Any]:
         """List all jobs, optionally filtered by status."""
@@ -207,22 +260,39 @@ class JobManager:
                             "submitted_at": metadata.get("submitted_at")
                         })
 
+        jobs.sort(key=lambda j: j.get("submitted_at") or "", reverse=True)
+
         return {"status": "success", "jobs": jobs, "total": len(jobs)}
 
     def _save_metadata(self, job_id: str, metadata: Dict):
-        """Save job metadata to disk."""
+        """Save job metadata to disk atomically.
+
+        Readers poll this file while the background thread updates it, so the
+        write must never expose a truncated/empty file.
+        """
         meta_file = self.jobs_dir / job_id / "metadata.json"
         meta_file.parent.mkdir(parents=True, exist_ok=True)
-        with open(meta_file, 'w') as f:
+        tmp_file = meta_file.with_name(
+            f"{meta_file.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
+        with open(tmp_file, 'w') as f:
             json.dump(metadata, f, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_file, meta_file)
 
     def _load_metadata(self, job_id: str) -> Optional[Dict]:
-        """Load job metadata from disk."""
+        """Load job metadata from disk, tolerating a concurrent writer."""
         meta_file = self.jobs_dir / job_id / "metadata.json"
-        if meta_file.exists():
-            with open(meta_file) as f:
-                return json.load(f)
+        if not meta_file.exists():
+            return None
+        for _ in range(5):
+            try:
+                with open(meta_file) as f:
+                    return json.load(f)
+            except json.JSONDecodeError:
+                continue
         return None
+
 
 # Global job manager instance
 job_manager = JobManager()
