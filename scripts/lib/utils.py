@@ -206,13 +206,18 @@ def generate_mock_search_results(query_entries: List[Dict[str, Any]],
     mock_results = []
 
     for query in query_entries:
+        # Coordinates must stay inside the query: a fixed 50..99 window makes
+        # numpy raise 'low >= high' for any sequence shorter than 51 nt
+        # (e.g. examples/data/valid_query.txt).
+        seq_len = max(1, len(query['sequence']))
         # Generate mock matches
         for i in range(num_hits_per_query):
+            query_start = int(np.random.randint(0, seq_len))
             mock_results.append({
                 'query': query['id'],
                 'db_entry': f"16S_Bsubtilis_{i}",
-                'query_start': np.random.randint(0, 20),
-                'query_end': np.random.randint(50, min(99, len(query['sequence']))),
+                'query_start': query_start,
+                'query_end': int(np.random.randint(query_start + 1, seq_len + 1)),
                 'db_start': np.random.randint(700, 800),
                 'db_end': np.random.randint(850, 900),
                 'query_seed': f"{np.random.randint(10, 30)}-{np.random.randint(70, 90)}",
