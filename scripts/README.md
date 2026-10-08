@@ -20,8 +20,12 @@ Clean, self-contained scripts extracted from use cases for MCP tool wrapping.
 ## Shared Library
 
 Common functions are in `scripts/lib/`:
-- `io.py`: File I/O, parsing functions (parse_shape_query_file, parse_xml_database, save_dataframe)
-- `utils.py`: Analysis utilities (normalize_reactivities, classify_nucleotides, generate_mock_search_results)
+- `io.py`: File I/O, parsing/config helpers (parse_shape_query_file, parse_xml_database,
+  save_dataframe, flatten_config, to_jsonable)
+- `utils.py`: Analysis utilities (normalize_reactivities, classify_nucleotides,
+  generate_mock_search_results)
+- `shapewarp.py`: real-binary plumbing (find_shapewarp_binary, run_shapewarp_search,
+  dump_database, parse_results_file)
 
 **Total Functions**: 15 inlined functions from original use cases
 
@@ -29,7 +33,13 @@ Common functions are in `scripts/lib/`:
 
 - **Python 3.10+**
 - **Required packages**: pandas, numpy, pathlib (standard library)
-- **Optional**: matplotlib/seaborn (disabled in extracted scripts due to plotting bugs)
+- **Optional**: matplotlib/seaborn (only used by `examples/use_case_3_*.py` plotting)
+- **Real mode (`--no-use-mock`)**: the compiled SHAPEwarp binary. It is located
+  automatically from `$SHAPEWARP_BIN`, then
+  `repo/SHAPEwarp/target/release/SHAPEwarp`, then `$PATH`; without it the
+  scripts abort rather than falling back to mock data.
+  Build it with `cd repo/SHAPEwarp && cargo build --release`
+  (needs Rust, FFTW 3 and ViennaRNA).
 
 ## Usage
 
@@ -49,6 +59,17 @@ python scripts/reactivity_analysis.py --input examples/data/query.txt --output r
 
 # Use custom config
 python scripts/shape_search.py --query FILE --database FILE --output DIR --config configs/shape_search_config.json
+
+# Batch search several query files in one run
+python scripts/shape_search.py --query examples/data/query.txt examples/data/query_align.txt \
+    --database examples/data/test.db --output results/batch
+
+# Real (non-mock) search; fails loudly if the binary is missing
+python scripts/shape_search.py --query examples/data/query.txt --database examples/data/test.db \
+    --no-use-mock
+
+# Machine-readable summary for any of the three scripts
+python scripts/reactivity_analysis.py --input examples/data/query.txt --result-json results/summary.json
 ```
 
 ## Input Formats
@@ -125,11 +146,14 @@ def analyze_reactivity_profiles(input_file: str, output_dir: str = None, normali
 - **json**: Configuration files (standard library)
 
 ### Repo Independence
-- ✅ **shape_search.py**: Fully independent (all functions inlined)
-- ✅ **database_conversion.py**: Fully independent (XML parsing inlined)
-- ✅ **reactivity_analysis.py**: Fully independent (analysis functions inlined)
+- ✅ **shape_search.py**: independent in mock mode; `--no-use-mock` shells out to
+  the SHAPEwarp binary through `lib/shapewarp.py`
+- ✅ **database_conversion.py**: independent for csv/json export; `--no-use-mock
+  --output-format binary` uses the binary's `--dump-db`
+- ✅ **reactivity_analysis.py**: self-contained (pure Python, no binary path)
 
-No repo dependencies remain - all scripts are self-contained.
+Mock mode needs no external binaries; real mode needs the compiled SHAPEwarp
+binary and says so explicitly instead of silently mocking.
 
 ## Testing Results
 
