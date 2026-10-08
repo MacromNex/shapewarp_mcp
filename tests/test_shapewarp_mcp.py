@@ -139,8 +139,14 @@ def test_output_format_invalid_raises():
 def test_classification_thresholds_applied():
     from scripts.reactivity_analysis import run_reactivity_analysis
 
-    result = run_reactivity_analysis(QUERY, classification_thresholds=[0.9, 0.95])
-    assert result["metadata"]["config"]["classification_thresholds"] == [0.9, 0.95]
+    default = run_reactivity_analysis(QUERY)
+    strict = run_reactivity_analysis(QUERY, classification_thresholds=[0.9, 0.95])
+
+    assert strict["metadata"]["config"]["classification_thresholds"] == [0.9, 0.95]
+    # Raising the low cut-off must move nucleotides into 'structured'.
+    d_default = default["analysis_summary"]["classification_distribution"]
+    d_strict = strict["analysis_summary"]["classification_distribution"]
+    assert d_strict["structured"] > d_default["structured"], (d_default, d_strict)
 
 
 def test_classification_thresholds_must_increase():
@@ -161,6 +167,18 @@ def test_batch_partial_failure_is_reported(tmp_path):
     assert result["num_succeeded"] == 1
     assert result["num_failed"] == 1
     assert (tmp_path / "out" / "batch_summary.json").exists()
+
+
+def test_batch_cli_reports_partial_failure(tmp_path):
+    """The CLI dispatch in main() must reach batch mode and exit non-zero."""
+    res = tmp_path / "res.json"
+    proc = _run(["scripts/shape_search.py", "--query", str(QUERY),
+                 str(tmp_path / "missing.txt"), "--database", str(DATABASE),
+                 "--output", str(tmp_path / "out"), "--result-json", str(res)])
+    assert proc.returncode != 0, proc.stdout
+    payload = json.loads(res.read_text())
+    assert payload["status"] == "partial"
+    assert payload["num_failed"] == 1
 
 
 def test_batch_all_fail(tmp_path):
