@@ -29,7 +29,7 @@ import numpy as np
 import sys
 SCRIPT_DIR = Path(__file__).parent
 sys.path.insert(0, str(SCRIPT_DIR))
-from lib.io import parse_shape_query_file, save_dataframe, validate_shape_data, to_jsonable
+from lib.io import save_json, parse_shape_query_file, save_dataframe, validate_shape_data, to_jsonable
 from lib.utils import generate_mock_search_results
 
 # ==============================================================================
@@ -225,6 +225,11 @@ def main():
         help='Use mock search results (default: True for MCP compatibility)'
     )
 
+    parser.add_argument(
+        '--result-json',
+        help='Path to write a machine-readable JSON summary of the run'
+    )
+
     args = parser.parse_args()
 
     # Load config if provided
@@ -262,12 +267,16 @@ def main():
         if result['output_file']:
             print(f"   Results saved: {result['output_file']}")
 
-        return result
+        if args.result_json:
+            save_json(to_jsonable(result), args.result_json)
+        return 0
 
     except Exception as e:
         print(f"❌ Error: {e}")
-        return {"error": str(e)}
+        if args.result_json:
+            save_json({"status": "error", "error": str(e)}, args.result_json)
+        return 1
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

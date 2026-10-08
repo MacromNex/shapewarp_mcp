@@ -333,6 +333,11 @@ def main():
         help='Use mock conversion (default: True for MCP compatibility)'
     )
 
+    parser.add_argument(
+        '--result-json',
+        help='Path to write a machine-readable JSON summary of the run'
+    )
+
     args = parser.parse_args()
 
     # Load config if provided
@@ -368,12 +373,16 @@ def main():
         for report_type, report_path in result['report_files'].items():
             print(f"   {report_type}: {report_path}")
 
-        return result
+        if args.result_json:
+            save_json(to_jsonable(result), args.result_json)
+        return 0
 
     except Exception as e:
         print(f"❌ Error: {e}")
-        return {"error": str(e)}
+        if args.result_json:
+            save_json({"status": "error", "error": str(e)}, args.result_json)
+        return 1
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())
