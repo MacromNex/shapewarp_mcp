@@ -1,0 +1,293 @@
+"""Regression suite for the SHAPEwarp MCP server.
+
+Covers the defects fixed after the README walk-through: the stdio
+transport, the CLI machine contract, config handling, the job pipeline,
+batch aggregation and the real-binary plumbing.
+"""
+
+import asyncio
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+# The standalone scripts import their helpers as "lib.*" (scripts/ is on
+# sys.path), so the tests use the same module path to avoid loading
+# scripts/lib/shapewarp.py twice under two different names.
+sys.path.insert(0, str(ROOT / "scripts"))
+
+EXAMPLES = ROOT / "examples" / "data"
+QUERY = EXAMPLES / "query.txt"
+SHORT_QUERY = EXAMPLES / "valid_query.txt"
+DATABASE = EXAMPLES / "test.db"
+XML_DB = EXAMPLES / "test_db.xml"
+PY = sys.executable
+
+
+def _run(args, **kw):
+    return subprocess.run([PY] + args, cwd=str(ROOT), capture_output=True,
+                          text=True, timeout=300, **kw)
+
+
+# ---------------------------------------------------------------- config ----
+
+def test_flatten_config_lifts_sections():
+    from scripts.lib.io import flatten_config
+
+    flat = flatten_config({
+        "search": {"max_reactivity": 3.0, "use_mock": True},
+        "mock_settings": {"hits_per_query": 7},
+        "output": {"format": "tsv"},
+        "classification": {"labels": {"structured": "s"}},
+    })
+    assert flat["max_reactivity"] == 3.0
+    assert flat["hits_per_query"] == 7
+    assert flat["format"] == "tsv"
+    # nested dicts such as classification.labels are not flattened into junk keys
+    assert "structured" not in flat
+
+
+def test_flatten_config_toplevel_scalar_wins():
+    from scripts.lib.io import flatten_config
+
+    flat = flatten_config({"max_reactivity": 9.0, "search": {"max_reactivity": 1.0}})
+    assert flat["max_reactivity"] == 9.0
+
+
+def test_nested_config_is_honoured(tmp_path):
+    cfg = tmp_path / "cfg.json"
+    cfg.write_text(json.dumps({"search": {"mock_hits_per_query": 7,
+                                          "max_reactivity": 3.0}}))
+    from scripts.shape_search import run_shape_search
+
+    result = run_shape_search(QUERY, DATABASE, config=json.loads(cfg.read_text()))
+    assert result["metadata"]["config"]["mock_hits_per_query"] == 7
+    assert result["summary"]["total_hits"] == 7
+
+
+# ------------------------------------------------------------- jsonable ----
+
+def test_to_jsonable_handles_dataframes_and_nan():
+    from scripts.lib.io import to_jsonable
+
+    df = pd.DataFrame({"a": [1, 2], "b": [np.float64(1.5), np.nan]})
+    out = to_jsonable({"df": df, "n": np.int64(3)})
+    assert out["df"] == [{"a": 1, "b": 1.5}, {"a": 2, "b": None}]
+    assert out["n"] == 3
+    json.dumps(out)  # must not raise
+
+
+# ------------------------------------------------------------------ CLI ----
+
+def test_cli_bad_input_exits_nonzero():
+    proc = _run(["scripts/shape_search.py", "--query", "/nonexistent.txt",
+                 "--database", str(DATABASE)])
+    assert proc.returncode != 0, proc.stdout + proc.stderr
+
+
+def test_cli_writes_result_json(tmp_path):
+    out = tmp_path / "res.json"
+    proc = _run(["scripts/reactivity_analysis.py", "--input", str(QUERY),
+                 "--result-json", str(out)])
+    assert proc.returncode == 0, proc.stderr
+    payload = json.loads(out.read_text())
+    assert payload["metadata"]["num_entries"] == 1
+
+
+# ----------------------------------------------------------------- mock ----
+
+def test_short_query_mock_does_not_crash():
+    from scripts.shape_search import run_shape_search
+
+    result = run_shape_search(SHORT_QUERY, DATABASE, use_mock=True)
+    for row in result["results"]:
+        assert 0 <= row["query_start"] < row["query_end"]
+
+
+# -------------------------------------------------------- output format ----
+
+@pytest.mark.parametrize("fmt,check", [
+    ("binary", lambda p: p.read_bytes()[:12] == b"SHAPEWARP_DB"),
+    ("csv", lambda p: "sequence_length" in p.read_text()),
+    ("json", lambda p: "transcripts" in json.loads(p.read_text())),
+])
+def test_output_format_variants(tmp_path, fmt, check):
+    out = tmp_path / f"converted.{fmt}"
+    proc = _run(["scripts/database_conversion.py", "--input", str(XML_DB),
+                 "--output", str(out), "--output-format", fmt])
+    assert proc.returncode == 0, proc.stderr
+    assert check(out)
+
+
+def test_output_format_invalid_raises():
+    from scripts.database_conversion import run_database_conversion
+
+    with pytest.raises(ValueError):
+        run_database_conversion(XML_DB, "/tmp/whatever.db",
+                                config={"output_format": "yaml"})
+
+
+# ----------------------------------------------------------- thresholds ----
+
+def test_classification_thresholds_applied():
+    from scripts.reactivity_analysis import run_reactivity_analysis
+
+    result = run_reactivity_analysis(QUERY, classification_thresholds=[0.9, 0.95])
+    assert result["metadata"]["config"]["classification_thresholds"] == [0.9, 0.95]
+
+
+def test_classification_thresholds_must_increase():
+    from scripts.reactivity_analysis import run_reactivity_analysis
+
+    with pytest.raises(ValueError):
+        run_reactivity_analysis(QUERY, classification_thresholds=[0.9, 0.1])
+
+
+# ---------------------------------------------------------------- batch ----
+
+def test_batch_partial_failure_is_reported(tmp_path):
+    from scripts.shape_search import run_batch_shape_search
+
+    result = run_batch_shape_search([QUERY, str(tmp_path / "missing.txt")],
+                                    DATABASE, output_dir=tmp_path / "out")
+    assert result["status"] == "partial"
+    assert result["num_succeeded"] == 1
+    assert result["num_failed"] == 1
+    assert (tmp_path / "out" / "batch_summary.json").exists()
+
+
+def test_batch_all_fail(tmp_path):
+    from scripts.shape_search import run_batch_shape_search
+
+    result = run_batch_shape_search([str(tmp_path / "a.txt"), str(tmp_path / "b.txt")],
+                                    DATABASE)
+    assert result["status"] == "failed"
+    assert result["num_failed"] == 2
+
+
+# -------------------------------------------------------- job manager ------
+
+def test_build_script_command_bool_list_interpreter():
+    from src.jobs.manager import build_script_command
+
+    cmd = build_script_command("s.py", {"normalize": True, "use_mock": False,
+                                        "query": ["a", "b"], "skip": None,
+                                        "output": "out"}, python_executable="/py")
+    assert cmd[:3] == ["/py", "s.py", "--normalize"]
+    assert "--use_mock" not in cmd and "--skip" not in cmd
+    assert cmd[cmd.index("--query"):cmd.index("--query") + 3] == ["--query", "a", "b"]
+
+
+def test_job_result_channel(tmp_path):
+    from src.jobs.manager import JobManager
+
+    jm = JobManager(jobs_dir=tmp_path)
+    sub = jm.submit_job(str(ROOT / "scripts" / "reactivity_analysis.py"),
+                        {"input": str(QUERY), "output": str(tmp_path / "out")})
+    deadline = time.time() + 60
+    while time.time() < deadline:
+        if jm.get_job_status(sub["job_id"])["status"] in ("completed", "failed"):
+            break
+        time.sleep(0.2)
+    assert jm.get_job_status(sub["job_id"])["status"] == "completed"
+    res = jm.get_job_result(sub["job_id"])
+    assert res["status"] == "success"
+    assert res["result"]["metadata"]["num_entries"] == 1
+
+
+def test_cancel_pins_terminal_state(tmp_path):
+    from src.jobs.manager import JobManager
+
+    slow = tmp_path / "slow.py"
+    slow.write_text("import argparse, time\n"
+                    "p=argparse.ArgumentParser();p.add_argument('--result-json')\n"
+                    "p.parse_args();time.sleep(30)\n")
+    jm = JobManager(jobs_dir=tmp_path / "jobs")
+    sub = jm.submit_job(str(slow), {})
+    time.sleep(1)
+    assert jm.cancel_job(sub["job_id"])["status"] == "success"
+    time.sleep(1.5)
+    assert jm.get_job_status(sub["job_id"])["status"] == "cancelled"
+
+
+def test_metadata_poll_never_sees_truncated_json(tmp_path):
+    from src.jobs.manager import JobManager
+
+    jm = JobManager(jobs_dir=tmp_path / "jobs")
+    errors = []
+    stop = False
+
+    def poll():
+        while not stop:
+            try:
+                jm.list_jobs()
+            except Exception as exc:  # json.JSONDecodeError would land here
+                errors.append(repr(exc))
+
+    import threading
+    t = threading.Thread(target=poll)
+    t.start()
+    ids = [jm.submit_job(str(ROOT / "scripts" / "reactivity_analysis.py"),
+                         {"input": str(QUERY)}, job_name=f"race{i}")["job_id"]
+           for i in range(8)]
+    for _ in range(200):
+        if all(jm.get_job_status(i)["status"] in ("completed", "failed") for i in ids):
+            break
+        time.sleep(0.1)
+    stop = True
+    t.join()
+    assert errors == []
+
+
+# ---------------------------------------------------------- real binary ----
+
+def _binary():
+    from lib.shapewarp import find_shapewarp_binary
+    return find_shapewarp_binary()
+
+
+@pytest.mark.skipif(_binary() is None, reason="SHAPEwarp binary not built")
+def test_real_search_runs_the_binary():
+    from scripts.shape_search import run_shape_search
+
+    result = run_shape_search(QUERY, DATABASE, use_mock=False)
+    assert result["metadata"]["search_method"] == "shapewarp"
+    assert result["summary"]["total_hits"] >= 1
+
+
+@pytest.mark.skipif(_binary() is not None, reason="binary present; covered above")
+def test_real_mode_without_binary_fails_loudly():
+    from lib.shapewarp import ShapewarpBinaryNotFound
+    from scripts.shape_search import run_shape_search
+
+    with pytest.raises(ShapewarpBinaryNotFound):
+        run_shape_search(QUERY, DATABASE, use_mock=False)
+
+
+# ------------------------------------------------------------- transport ----
+
+def test_stdio_transport_serves_sync_tools():
+    from fastmcp import Client
+
+    async def main():
+        async with Client(ROOT / "src" / "server.py") as client:
+            tools = await client.list_tools()
+            names = {t.name for t in tools}
+            assert {"search_shape_profiles", "convert_database_format",
+                    "analyze_reactivity_profiles"} <= names
+            r = await client.call_tool(
+                "search_shape_profiles",
+                {"query_file": str(QUERY), "database_file": str(DATABASE)})
+            assert not r.is_error
+            return (r.structured_content or r.data)
+
+    payload = asyncio.run(asyncio.wait_for(main(), timeout=90))
+    assert payload["status"] == "success"
+    assert payload["results"]

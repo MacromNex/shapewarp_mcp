@@ -74,7 +74,7 @@ eval "$(mamba shell hook --shell bash)"   # load the hook once per shell
 mamba activate ./env
 
 # Install dependencies
-pip install fastmcp loguru click pandas numpy tqdm matplotlib seaborn scipy scikit-learn --ignore-installed
+pip install fastmcp loguru click pandas numpy tqdm matplotlib seaborn scipy scikit-learn pytest --ignore-installed
 ```
 
 ---
@@ -457,7 +457,7 @@ The `configs/` directory contains configuration templates:
 mamba create -p ./env python=3.10 -y
 eval "$(mamba shell hook --shell bash)"   # load the hook once per shell
 mamba activate ./env
-pip install fastmcp loguru pandas numpy tqdm
+pip install fastmcp loguru pandas numpy tqdm pytest
 ```
 
 **Problem:** Import errors
@@ -549,6 +549,9 @@ cargo build --release
 # Activate environment
 eval "$(mamba shell hook --shell bash)"   # load the hook once per shell
 mamba activate ./env
+
+# Run the unit/regression suite
+python -m pytest tests/ -q
 
 # Run integration tests
 python tests/run_integration_tests.py

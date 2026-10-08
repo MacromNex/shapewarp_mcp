@@ -13,7 +13,7 @@ echo "Setting up SHAPEwarp MCP..."
 (echo "Warning: Neither mamba nor conda found, creating venv instead" && python3 -m venv ./env)
 
 # Install Python and MCP dependencies
-./env/bin/pip install fastmcp loguru click pandas numpy tqdm matplotlib seaborn scipy scikit-learn --ignore-installed
+./env/bin/pip install fastmcp loguru click pandas numpy tqdm matplotlib seaborn scipy scikit-learn pytest --ignore-installed
 
 echo "Setup complete for SHAPEwarp MCP!"
 echo "To activate: conda activate ./env"
