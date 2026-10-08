@@ -91,21 +91,34 @@ def run_database_conversion(
     # Analyze database contents
     analysis = analyze_database_contents(database_info, config)
 
-    # Convert to binary format (if not analyze-only)
+    # Convert / dump the database (unless analyze-only)
+    output_format = str(config.get("output_format", "binary")).lower()
+    if output_format not in ("binary", "csv", "json"):
+        raise ValueError(
+            f"Unsupported output_format {output_format!r}: expected "
+            "'binary', 'csv' or 'json'"
+        )
+
     output_path = None
+    conversion_method = None
     if not config.get("analyze_only", False) and output_file:
         output_path = Path(output_file)
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
-        if config.get("use_mock", True):
-            # Create mock binary database
-            create_mock_binary_database(output_path, database_info)
-            conversion_method = "mock"
-        else:
-            # In production, this would call the actual SHAPEwarp conversion
-            # For now, we use mock conversion
-            create_mock_binary_database(output_path, database_info)
-            conversion_method = "mock_fallback"
+        if output_format == "binary":
+            if config.get("use_mock", True):
+                create_mock_binary_database(output_path, database_info)
+                conversion_method = "mock"
+            else:
+                create_mock_binary_database(output_path, database_info)
+                conversion_method = "mock_fallback"
+        elif output_format == "csv":
+            transcript_df = pd.DataFrame(analysis["transcript_stats"])
+            save_dataframe(transcript_df, output_path, format="csv")
+            conversion_method = "csv"
+        else:  # json
+            save_json(to_jsonable(database_info), output_path)
+            conversion_method = "json"
 
     # Generate additional reports if requested
     report_files = {}
@@ -321,6 +334,10 @@ def main():
         help='Configuration file (JSON)'
     )
     parser.add_argument(
+        '--output-format', choices=('binary', 'csv', 'json'), default=None,
+        help='Database output format (default: config value or binary)'
+    )
+    parser.add_argument(
         '--analyze-only', action='store_true', default=None,
         help='Only analyze the input file without conversion'
     )
@@ -355,6 +372,7 @@ def main():
             "analyze_only": args.analyze_only,
             "max_reactivity": args.max_reactivity,
             "use_mock": args.use_mock,
+            "output_format": args.output_format,
         }.items() if value is not None
     }
 
