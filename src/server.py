@@ -216,7 +216,7 @@ def analyze_reactivity_profiles(
     config_file: Optional[str] = None,
     normalize: bool = False,
     window_size: int = 10,
-    reactivity_threshold: Optional[float] = None
+    classification_thresholds: Optional[List[float]] = None
 ) -> dict:
     """
     Analyze SHAPE reactivity profiles with statistics, classification, and sliding window analysis.
@@ -230,7 +230,9 @@ def analyze_reactivity_profiles(
         config_file: Optional path to configuration JSON file
         normalize: Whether to normalize reactivity values (default: False)
         window_size: Size of sliding window for analysis (default: 10)
-        reactivity_threshold: Custom threshold for nucleotide classification
+        classification_thresholds: [low, high] reactivity cut-offs used to
+            classify nucleotides as structured (below low), intermediate, or
+            flexible (above high)
 
     Returns:
         Dictionary with analysis results, statistics, and output files
@@ -245,8 +247,8 @@ def analyze_reactivity_profiles(
             "normalize": normalize,
             "window_size": window_size
         }
-        if reactivity_threshold is not None:
-            kwargs["reactivity_threshold"] = reactivity_threshold
+        if classification_thresholds is not None:
+            kwargs["classification_thresholds"] = list(classification_thresholds)
 
         result = run_reactivity_analysis(
             input_file=input_file,

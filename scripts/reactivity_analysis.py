@@ -80,6 +80,19 @@ def run_reactivity_analysis(
     input_file = Path(input_file)
     config = {**DEFAULT_CONFIG, **flatten_config(config), **kwargs}
 
+    thresholds = tuple(config.get("classification_thresholds", (0.3, 0.7)))
+    if len(thresholds) != 2:
+        raise ValueError(
+            "classification_thresholds must be [low, high], got "
+            f"{list(thresholds)!r}"
+        )
+    low, high = float(thresholds[0]), float(thresholds[1])
+    if not low < high:
+        raise ValueError(
+            f"classification_thresholds must be increasing, got [{low}, {high}]"
+        )
+    config["classification_thresholds"] = [low, high]
+
     if not input_file.exists():
         raise FileNotFoundError(f"Input file not found: {input_file}")
 
@@ -121,7 +134,7 @@ def run_reactivity_analysis(
         # 2. Nucleotide-level classification
         classifications = classify_nucleotides(
             reactivities,
-            thresholds=tuple(config.get("classification_thresholds", [0.3, 0.7]))
+            thresholds=(low, high)
         )
 
         # Create per-nucleotide DataFrame
@@ -282,6 +295,12 @@ def main():
              '(default: config value or 10.0)'
     )
     parser.add_argument(
+        '--classification-thresholds', type=float, nargs=2,
+        metavar=('LOW', 'HIGH'), default=None,
+        help='Reactivity cut-offs for the structured/flexible classification '
+             '(default: config value or 0.3 0.7)'
+    )
+    parser.add_argument(
         '--window-size', type=int, default=None,
         help='Window size for sliding window analysis (default: config value or 15)'
     )
@@ -307,6 +326,7 @@ def main():
             "normalize": args.normalize,
             "max_reactivity": args.max_reactivity,
             "window_size": args.window_size,
+            "classification_thresholds": args.classification_thresholds,
         }.items() if value is not None
     }
 
