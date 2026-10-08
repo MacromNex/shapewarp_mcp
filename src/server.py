@@ -170,7 +170,8 @@ def convert_database_format(
     input_file: str,
     output_file: Optional[str] = None,
     config_file: Optional[str] = None,
-    output_format: str = "binary"
+    output_format: str = "binary",
+    use_mock: bool = True
 ) -> dict:
     """
     Convert between SHAPEwarp database formats and analyze contents.
@@ -183,6 +184,8 @@ def convert_database_format(
         output_file: Optional path to save converted database
         config_file: Optional path to configuration JSON file
         output_format: Output format ("binary", "csv", "json")
+        use_mock: Use the mock binary writer; set False to run the real
+            SHAPEwarp DB dumper (requires the compiled binary)
 
     Returns:
         Dictionary with conversion results, analysis, and output files
@@ -193,7 +196,7 @@ def convert_database_format(
     from scripts.database_conversion import run_database_conversion
 
     try:
-        kwargs = {"output_format": output_format}
+        kwargs = {"output_format": output_format, "use_mock": use_mock}
 
         result = run_database_conversion(
             input_file=input_file,
@@ -274,6 +277,7 @@ def submit_shape_search(
     database_file: str,
     output_dir: Optional[str] = None,
     config_file: Optional[str] = None,
+    use_mock: bool = True,
     job_name: Optional[str] = None
 ) -> dict:
     """
@@ -287,6 +291,8 @@ def submit_shape_search(
         database_file: Path to database file with reference structures
         output_dir: Directory to save outputs
         config_file: Optional path to configuration JSON file
+        use_mock: Use mock search results (default: True); False runs the
+            real SHAPEwarp binary
         job_name: Optional name for the job (for easier tracking)
 
     Returns:
@@ -302,7 +308,8 @@ def submit_shape_search(
 
     args = {
         "query": query_file,
-        "database": database_file
+        "database": database_file,
+        **_mock_flag(use_mock),
     }
     if output_dir:
         args["output"] = output_dir
@@ -321,6 +328,8 @@ def submit_database_conversion(
     output_file: Optional[str] = None,
     output_dir: Optional[str] = None,
     config_file: Optional[str] = None,
+    output_format: Optional[str] = None,
+    use_mock: bool = True,
     job_name: Optional[str] = None
 ) -> dict:
     """
@@ -334,6 +343,9 @@ def submit_database_conversion(
         output_file: Optional path to save converted database
         output_dir: Alternative directory to save outputs
         config_file: Optional path to configuration JSON file
+        output_format: Output format ("binary", "csv", "json")
+        use_mock: Use the mock binary writer (default: True); False runs the
+            real SHAPEwarp DB dumper
         job_name: Optional name for the job
 
     Returns:
@@ -344,13 +356,16 @@ def submit_database_conversion(
     """
     script_path = str(SCRIPTS_DIR / "database_conversion.py")
 
-    args = {"input": input_file}
+    args = {"input": input_file, **_mock_flag(use_mock)}
     if output_file:
         args["output"] = output_file
     elif output_dir:
-        args["output"] = str(Path(output_dir) / "converted.db")
+        default_name = "converted.db" if (output_format or "binary") == "binary" else f"converted.{output_format}"
+        args["output"] = str(Path(output_dir) / default_name)
     if config_file:
         args["config"] = config_file
+    if output_format:
+        args["output-format"] = output_format
 
     return job_manager.submit_job(
         script_path=script_path,

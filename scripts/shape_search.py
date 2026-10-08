@@ -30,6 +30,7 @@ import sys
 SCRIPT_DIR = Path(__file__).parent
 sys.path.insert(0, str(SCRIPT_DIR))
 from lib.io import flatten_config, save_json, parse_shape_query_file, save_dataframe, validate_shape_data, to_jsonable
+from lib.shapewarp import require_shapewarp_binary, run_shapewarp_search
 from lib.utils import generate_mock_search_results
 
 # ==============================================================================
@@ -109,13 +110,20 @@ def run_shape_search(
         )
         search_method = "mock"
     else:
-        # In production, this would call the actual SHAPEwarp binary
-        # For now, we use mock results as the binary is not guaranteed to be available
-        results_df = generate_mock_search_results(
-            query_entries,
-            num_hits_per_query=config.get("mock_hits_per_query", 3)
+        # Real mode: run the compiled SHAPEwarp binary. Never fall back to
+        # mock results silently - a missing/broken binary must surface.
+        binary = require_shapewarp_binary()
+        results_df = run_shapewarp_search(
+            binary,
+            query_file=query_file,
+            database_file=database_file,
+            threads=config.get("threads"),
+            max_reactivity=config.get("max_reactivity"),
+            max_align_overlap=config.get("max_align_overlap"),
+            inclusion_evalue=config.get("inclusion_evalue"),
+            report_evalue=config.get("report_evalue"),
         )
-        search_method = "mock_fallback"
+        search_method = "shapewarp"
 
     # Analyze results
     summary = analyze_search_results(results_df, config)

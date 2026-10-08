@@ -30,6 +30,7 @@ import sys
 SCRIPT_DIR = Path(__file__).parent
 sys.path.insert(0, str(SCRIPT_DIR))
 from lib.io import flatten_config, parse_xml_database, save_dataframe, save_json, to_jsonable
+from lib.shapewarp import require_shapewarp_binary, dump_database
 from lib.utils import create_mock_binary_database
 
 # ==============================================================================
@@ -110,8 +111,9 @@ def run_database_conversion(
                 create_mock_binary_database(output_path, database_info)
                 conversion_method = "mock"
             else:
-                create_mock_binary_database(output_path, database_info)
-                conversion_method = "mock_fallback"
+                # Real conversion through SHAPEwarp's DB dumper.
+                dump_database(require_shapewarp_binary(), input_file, output_path)
+                conversion_method = "shapewarp"
         elif output_format == "csv":
             transcript_df = pd.DataFrame(analysis["transcript_stats"])
             save_dataframe(transcript_df, output_path, format="csv")
