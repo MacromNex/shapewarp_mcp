@@ -141,6 +141,7 @@ def run_shapewarp_search(
     keep_dir: Union[str, Path, None] = None,
 ) -> pd.DataFrame:
     """Run a real SHAPEwarp search and return the parsed results table."""
+    created_tmp = keep_dir is None
     work_dir = Path(keep_dir) if keep_dir else Path(tempfile.mkdtemp(prefix="shapewarp_"))
     out_dir = work_dir / "out"
 
@@ -162,15 +163,21 @@ def run_shapewarp_search(
     if report_evalue is not None:
         cmd += ["--report-evalue", str(report_evalue)]
 
-    proc = subprocess.run(
-        cmd, capture_output=True, text=True, env=_build_env(binary), check=False,
-    )
-    if proc.returncode != 0:
-        raise RuntimeError(
-            "SHAPEwarp search failed "
-            f"(exit {proc.returncode}): {(proc.stderr or proc.stdout).strip()[-500:]}"
+    try:
+        proc = subprocess.run(
+            cmd, capture_output=True, text=True, env=_build_env(binary), check=False,
         )
-    return parse_results_file(out_dir / "results.out")
+        if proc.returncode != 0:
+            raise RuntimeError(
+                "SHAPEwarp search failed "
+                f"(exit {proc.returncode}): {(proc.stderr or proc.stdout).strip()[-500:]}"
+            )
+        return parse_results_file(out_dir / "results.out")
+    finally:
+        # The scratch directory is an implementation detail; callers that want
+        # to inspect it pass keep_dir explicitly.
+        if created_tmp:
+            shutil.rmtree(work_dir, ignore_errors=True)
 
 
 def dump_database(

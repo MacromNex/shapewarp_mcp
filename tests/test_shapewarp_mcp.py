@@ -602,6 +602,31 @@ def test_metadata_poll_never_sees_truncated_json(tmp_path):
 
 # ---------------------------------------------------------- real binary ----
 
+def test_real_search_cleans_up_its_scratch_dir():
+    """Real searches must not leak /tmp/shapewarp_* directories."""
+    from glob import glob
+
+    from scripts.shape_search import run_shape_search
+
+    if _binary() is None:
+        pytest.skip("SHAPEwarp binary not built")
+    before = set(glob("/tmp/shapewarp_*"))
+    run_shape_search(QUERY, DATABASE, use_mock=False)
+    after = set(glob("/tmp/shapewarp_*"))
+    assert after - before == set(), f"scratch dirs leaked: {sorted(after - before)}"
+
+
+def test_real_search_keeps_scratch_dir_when_asked(tmp_path):
+    from scripts.lib.shapewarp import find_shapewarp_binary, run_shapewarp_search
+
+    binary = find_shapewarp_binary()
+    if binary is None:
+        pytest.skip("SHAPEwarp binary not built")
+    keep = tmp_path / "keep"
+    run_shapewarp_search(binary, QUERY, DATABASE, keep_dir=keep)
+    assert (keep / "out" / "results.out").exists()
+
+
 def _binary():
     from lib.shapewarp import find_shapewarp_binary
     return find_shapewarp_binary()
