@@ -9,5 +9,16 @@
   "analysis": {
     "analyze_only": false,
     "generate_reports": true
+  },
+  "_not_implemented": {
+    "_note": "Declared by the original use cases but NOT read by the code. Kept here so the intent is not lost; implement before relying on them. See configs/README.md for the table.",
+    "conversion.max_reactivity": "cap reactivities during conversion (dump path ignores it)",
+    "analysis.include_global_stats": "include global stats in the analysis report",
+    "analysis.include_per_transcript_stats": "include per-transcript stats in the report",
+    "output.save_transcript_csv": "toggle transcript_details.csv",
+    "output.save_database_json": "toggle database_info.json",
+    "output.save_analysis_report": "toggle database_analysis.txt",
+    "validation.validate_xml": "toggle XML validation",
+    "validation.require_reactivities": "require reactivities in every transcript"
   }
 }

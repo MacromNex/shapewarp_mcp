@@ -97,9 +97,10 @@ explicit CLI flags (CLI wins, then the config file, then the built-in default).
 | `database_conversion_config.json` | `conversion.output_format` (`binary`/`csv`/`json`), `conversion.use_mock`, `analysis.analyze_only`, `analysis.generate_reports` |
 | `reactivity_analysis_config.json` | `processing.normalize`, `processing.max_reactivity`, `analysis.window_size`, `analysis.classification_thresholds` |
 
-The remaining keys that used to be declared here were **silently ignored**
-(removed in this pass so the files no longer promise behaviour that does not
-exist). If you need one of them, it has to be implemented first:
+The remaining keys that used to be declared here were **silently ignored**.
+They were removed from the active sections (so the files no longer promise
+behaviour that does not exist) but are still recorded machine-readably under
+each file's `"_not_implemented"` block, and listed below. If you need one of them, it has to be implemented first:
 
 | Removed key | Intended meaning | Status |
 |---|---|---|

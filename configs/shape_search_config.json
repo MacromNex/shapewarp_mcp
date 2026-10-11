@@ -14,5 +14,11 @@
   "mock_settings": {
     "hits_per_query": 3,
     "significant_pvalue_threshold": 1e-05
+  },
+  "_not_implemented": {
+    "_note": "Declared by the original use cases but NOT read by the code. Kept here so the intent is not lost; implement before relying on them. See configs/README.md for the table.",
+    "output.include_metadata": "embed run metadata in the results table",
+    "validation.validate_input": "toggle input validation (always runs today)",
+    "validation.require_valid_sequences": "require valid nucleotide sequences (always enforced today)"
   }
 }

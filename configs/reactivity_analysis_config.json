@@ -12,5 +12,19 @@
       0.3,
       0.7
     ]
+  },
+  "_not_implemented": {
+    "_note": "Declared by the original use cases but NOT read by the code. Kept here so the intent is not lost; implement before relying on them. See configs/README.md for the table.",
+    "processing.filter_outliers": "drop reactivity outliers before analysis",
+    "analysis.include_sliding_window": "toggle sliding-window output",
+    "analysis.include_nucleotide_classification": "toggle per-nucleotide classification output",
+    "output.format": "choose the output file format",
+    "output.save_summary_stats": "toggle summary_statistics.csv",
+    "output.save_nucleotide_data": "toggle nucleotide_classifications.csv",
+    "output.save_window_analysis": "toggle sliding_window_analysis.csv",
+    "output.generate_plots": "generate PNG figures",
+    "classification.structured_threshold": "label threshold (superseded by analysis.classification_thresholds)",
+    "classification.flexible_threshold": "label threshold (superseded by analysis.classification_thresholds)",
+    "classification.labels": "custom label text"
   }
 }
