@@ -188,10 +188,12 @@ def demo_scenario_4():
                 use_mock=True
             )
             print(f"❌ Expected error but got result: {error_result}")
+            return False
         except FileNotFoundError:
             print("✅ FileNotFoundError properly raised")
         except Exception as e:
-            print(f"✅ Exception properly raised: {type(e).__name__}")
+            print(f"❌ Unexpected {type(e).__name__} instead of FileNotFoundError: {e}")
+            return False
 
         # Step 2: Test with valid file after error
         print("Step 2: Testing recovery with valid file...")

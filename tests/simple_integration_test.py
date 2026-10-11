@@ -115,19 +115,19 @@ def test_error_handling():
             use_mock=True
         )
 
-        # Should either raise exception or return error status
+        # A missing input must raise or come back with status=error; any other
+        # outcome means the error was silently swallowed.
         if isinstance(result, dict) and result.get("status") == "error":
             print("✅ Error handling: PASSED")
             return True
-        else:
-            print(f"✅ Error handling: PASSED (exception-based)")
-            return True
+        print(f"❌ Error handling: FAILED - call succeeded: {result}")
+        return False
     except FileNotFoundError:
         print("✅ Error handling: PASSED (FileNotFoundError raised)")
         return True
     except Exception as e:
-        print(f"✅ Error handling: PASSED (Exception raised: {type(e).__name__})")
-        return True
+        print(f"❌ Error handling: FAILED - unexpected {type(e).__name__}: {e}")
+        return False
 
 def main():
     """Run all tests."""
