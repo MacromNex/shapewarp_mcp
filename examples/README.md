@@ -211,8 +211,8 @@ python use_case_3_reactivity_analysis.py \
 
 ### Search Results (`search_results.tsv`)
 ```
-query	db_entry	query_start	query_end	db_start	db_end	score	pvalue	evalue	status
-16S_750	16S_Bsubtilis	0	99	758	857	109.103	5.665e-8	1.003e-5	!
+query	db_entry	query_start	query_end	db_start	db_end	query_seed	db_seed	score	pvalue	evalue	status
+16S_750	16S_Bsubtilis	0	99	758	857	15-79	773-837	109.103	5.665e-8	1.003e-5	!
 ```
 
 ### Analysis Summary (`summary_statistics.csv`)

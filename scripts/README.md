@@ -100,9 +100,12 @@ TGACGCTCAGGTGCGAAAGCGTGGGGAGCAAACAGGATTAGATACCCTGGTAGTCCACGCCGTAAACGATGTCGACTTGG
 ## Output Formats
 
 ### Search Results (TSV)
-| query | db_entry | query_start | query_end | score | pvalue | evalue | status |
-|-------|----------|-------------|-----------|--------|---------|---------|---------|
-| 16S_750 | 16S_Bsubtilis_0 | 5 | 85 | 98.59 | 4.86e-07 | 2.31e-05 | ! |
+| query | db_entry | query_start | query_end | db_start | db_end | query_seed | db_seed | score | pvalue | evalue | status |
+|-------|----------|-------------|-----------|----------|--------|------------|---------|--------|---------|--------|--------|
+| 16S_750 | 16S_Bsubtilis_0 | 5 | 85 | 758 | 857 | 15-79 | 773-837 | 98.59 | 4.86e-07 | 2.31e-05 | ! |
+
+(The 12 columns match `save_dataframe` output from `shape_search.py`, which
+is the same schema the real SHAPEwarp `results.out` is normalised into.)
 
 ### Analysis Results (CSV)
 - `summary_statistics.csv`: Per-entry statistics (mean reactivity, coverage, etc.)

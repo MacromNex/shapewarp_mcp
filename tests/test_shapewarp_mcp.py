@@ -611,6 +611,29 @@ def test_configs_readme_snippet_matches_file(config_name):
         f"{sorted(flatten_config(snippet))} vs {sorted(flatten_config(real))}")
 
 
+def test_docs_document_all_search_result_columns():
+    """scripts/README.md and examples/README.md must list the real 12 columns."""
+    head = (ROOT / "examples" / "README.md").read_text()
+    from scripts.shape_search import DEFAULT_CONFIG  # noqa: F401  (proves import path)
+    from scripts.lib.io import to_jsonable  # noqa: F401
+
+    out = ROOT / "test_results" / "columns_probe"
+    from scripts.shape_search import run_shape_search
+
+    result = run_shape_search(ROOT / "examples/data/query.txt",
+                              ROOT / "examples/data/test.db", output_dir=out)
+    assert result["results"], "no mock results to derive columns from"
+    columns = list(result["results"][0].keys())
+    assert columns == [
+        "query", "db_entry", "query_start", "query_end", "db_start", "db_end",
+        "query_seed", "db_seed", "score", "pvalue", "evalue", "status",
+    ], columns
+    for doc in ["scripts/README.md", "examples/README.md"]:
+        text = (ROOT / doc).read_text()
+        missing = [c for c in columns if c not in text]
+        assert not missing, f"{doc} omits columns: {missing}"
+
+
 # ----------------------------------------------------------- docs guard ----
 
 def test_readme_tool_tables_match_signatures():
