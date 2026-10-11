@@ -153,7 +153,7 @@ def run_shapewarp_search(query_file, database_file, output_dir, args):
 
     os.makedirs(output_dir, exist_ok=True)
     results_file = os.path.join(output_dir, "search_results.tsv")
-    if os.path.exists(results_file) and not getattr(args, "overwrite", False):
+    if os.path.exists(results_file) and not args.overwrite:
         logger.error(f"{results_file} already exists; pass --overwrite to replace it")
         return None
     save_dataframe(results_df, results_file, format="tsv")

@@ -665,6 +665,37 @@ def test_docs_document_all_search_result_columns():
         assert not missing, f"{doc} omits columns: {missing}"
 
 
+@pytest.mark.parametrize("script", [
+    "scripts/shape_search.py",
+    "scripts/database_conversion.py",
+    "scripts/reactivity_analysis.py",
+    "examples/use_case_1_shape_search.py",
+    "examples/use_case_2_database_conversion.py",
+    "examples/use_case_3_reactivity_analysis.py",
+])
+def test_no_dead_cli_flags(script):
+    """Every parsed flag must actually be read (guard for BUG-AG/AK/AL)."""
+    import ast
+
+    src = (ROOT / script).read_text()
+    dead = []
+    for node in ast.walk(ast.parse(src)):
+        if not (isinstance(node, ast.Call)
+                and getattr(node.func, "attr", "") == "add_argument"):
+            continue
+        longs = [a.value for a in node.args
+                 if isinstance(a, ast.Constant) and isinstance(a.value, str)
+                 and a.value.startswith("--")]
+        if not longs:
+            continue
+        dest = next((k.value for k in node.keywords
+                     if k.arg == "dest" and isinstance(k.value, str)),
+                    longs[0][2:].replace("-", "_"))
+        if f"args.{dest}" not in src:
+            dead.append(dest)
+    assert not dead, f"{script} parses flags it never reads: {dead}"
+
+
 # ----------------------------------------------------------- docs guard ----
 
 def test_readme_tool_tables_match_signatures():

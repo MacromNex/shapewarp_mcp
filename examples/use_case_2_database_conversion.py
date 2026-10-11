@@ -51,12 +51,6 @@ def parse_arguments():
         help="Only analyze the input file without conversion"
     )
     parser.add_argument(
-        "--max-reactivity",
-        type=float,
-        default=1.0,
-        help="Maximum value to which reactivities will be capped"
-    )
-    parser.add_argument(
         "--use-mock",
         action="store_true",
         help="Use mock data instead of calling actual SHAPEwarp binary"
