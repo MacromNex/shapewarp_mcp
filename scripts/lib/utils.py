@@ -147,7 +147,8 @@ def analyze_reactivity_profile(entry: Dict[str, Any]) -> Dict[str, Any]:
     reactivities = entry['reactivities']
     sequence = entry['sequence']
 
-    # Basic statistics
+    # Basic statistics (``total`` can be 0 for an empty profile)
+    total = len(reactivities)
     valid_reactivities = [r for r in reactivities if not np.isnan(r)]
 
     if len(valid_reactivities) > 0:
@@ -156,7 +157,7 @@ def analyze_reactivity_profile(entry: Dict[str, Any]) -> Dict[str, Any]:
             'sequence_length': len(sequence),
             'total_measurements': len(reactivities),
             'valid_measurements': len(valid_reactivities),
-            'coverage': len(valid_reactivities) / len(reactivities),
+            'coverage': len(valid_reactivities) / total if total else 0.0,
             'mean_reactivity': np.mean(valid_reactivities),
             'median_reactivity': np.median(valid_reactivities),
             'std_reactivity': np.std(valid_reactivities),
@@ -179,10 +180,12 @@ def analyze_reactivity_profile(entry: Dict[str, Any]) -> Dict[str, Any]:
 
     # Nucleotide classification
     classifications = classify_nucleotides(reactivities)
+    n_classified = len(classifications)
     class_counts = {}
     for cls in ['structured', 'intermediate', 'flexible', 'no_data']:
-        class_counts[f'{cls}_count'] = classifications.count(cls)
-        class_counts[f'{cls}_fraction'] = classifications.count(cls) / len(classifications)
+        count = classifications.count(cls)
+        class_counts[f'{cls}_count'] = count
+        class_counts[f'{cls}_fraction'] = count / n_classified if n_classified else 0.0
 
     stats.update(class_counts)
 

@@ -156,6 +156,17 @@ def parse_xml_database(file_path: Union[str, Path]) -> Dict[str, Any]:
                             'value': value
                         })
 
+                if not transcript.get('sequence'):
+                    raise ValueError(
+                        f"transcript {transcript['id']!r} has no <sequence>"
+                    )
+                if not transcript['reactivities']:
+                    raise ValueError(
+                        f"transcript {transcript['id']!r} has no <reactivity> "
+                        f"entries (a database entry without reactivities cannot "
+                        f"be searched)"
+                    )
+
                 database_info['transcripts'].append(transcript)
 
         return database_info

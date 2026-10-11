@@ -125,7 +125,7 @@ def calculate_basic_statistics(reactivities):
         'max': np.max(valid_reactivities),
         'q25': np.percentile(valid_reactivities, 25),
         'q75': np.percentile(valid_reactivities, 75),
-        'coverage': len(valid_reactivities) / len(reactivities)
+        'coverage': len(valid_reactivities) / len(reactivities) if len(reactivities) else 0
     }
 
     return stats
@@ -173,7 +173,7 @@ def sliding_window_analysis(reactivities, window_size=10):
                 'mean_reactivity': np.mean(valid_data),
                 'max_reactivity': np.max(valid_data),
                 'std_reactivity': np.std(valid_data),
-                'coverage': len(valid_data) / window_size
+                'coverage': len(valid_data) / window_size if window_size else 0
             }
         else:
             window_stats = {

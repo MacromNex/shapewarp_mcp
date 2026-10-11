@@ -181,6 +181,47 @@ def test_cli_writes_result_json(tmp_path):
     assert payload["metadata"]["num_entries"] == 1
 
 
+# --------------------------------------------- malformed database/profile ----
+
+MALFORMED_XML = {
+    "no sequence":
+        "<?xml version='1.0'?><data><transcript id='x' length='3'></transcript></data>",
+    "no reactivities":
+        "<?xml version='1.0'?><data><transcript id='x' length='3'>"
+        "<sequence>ACG</sequence></transcript></data>",
+}
+
+
+@pytest.mark.parametrize("case", sorted(MALFORMED_XML))
+def test_malformed_xml_database_is_rejected(case, tmp_path):
+    from scripts.database_conversion import run_database_conversion
+
+    xml = tmp_path / f"{case}.xml"
+    xml.write_text(MALFORMED_XML[case])
+    with pytest.raises(ValueError):
+        run_database_conversion(xml, output_file=tmp_path / "out.csv",
+                                output_format="csv")
+
+
+def test_valid_xml_database_still_converts(tmp_path):
+    from scripts.database_conversion import run_database_conversion
+
+    out = tmp_path / "out.csv"
+    result = run_database_conversion(XML_DB, output_file=out, output_format="csv")
+    assert result["metadata"]["num_transcripts"] == 1
+    assert out.exists()
+
+
+def test_empty_reactivity_profile_does_not_divide_by_zero():
+    from scripts.lib.utils import analyze_reactivity_profile
+
+    stats = analyze_reactivity_profile(
+        {"id": "t", "sequence": "", "reactivities": np.array([])})
+    assert stats["coverage"] == 0.0
+    assert stats["structured_fraction"] == 0.0
+    assert stats["total_measurements"] == 0
+
+
 # ------------------------------------------------------ malformed input ----
 
 @pytest.mark.parametrize("fixture", [
