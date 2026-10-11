@@ -18,6 +18,11 @@ import numpy as np
 from pathlib import Path
 from loguru import logger
 
+# Reuse the MCP library's binary discovery instead of guessing a relative path.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'scripts'))
+from lib.shapewarp import find_shapewarp_binary, run_shapewarp_search as run_real_search
+from lib.io import save_dataframe
+
 # Resolve the bundled demo data relative to the repository root so the
 # documented "cd examples && python use_case_X.py" form works.
 _REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -128,57 +133,43 @@ def parse_query_file(query_file):
     return query_entries
 
 def run_shapewarp_search(query_file, database_file, output_dir, args):
-    """Run SHAPEwarp search using the Rust binary (if available)."""
+    """Run the real SHAPEwarp binary and normalise its output for analysis.
 
-    # Check if SHAPEwarp binary exists
-    shapewarp_binary = "target/release/SHAPEwarp"
-    if not os.path.exists(shapewarp_binary):
-        logger.warning(f"SHAPEwarp binary not found at {shapewarp_binary}")
-        logger.info("You need to build SHAPEwarp first. See README.md for instructions.")
-        return None
-
-    # Build command
-    cmd = [
-        shapewarp_binary,
-        "--query", query_file,
-        "--database", database_file,
-        "--output", output_dir
-    ]
-
-    if args.max_reactivity != 1.0:
-        cmd.extend(["--max-reactivity", str(args.max_reactivity)])
-
-    if args.max_align_overlap != 0.5:
-        cmd.extend(["--max-align-overlap", str(args.max_align_overlap)])
-
-    if args.threads:
-        cmd.extend(["--threads", str(args.threads)])
-
-    if args.overwrite:
-        cmd.append("--overwrite")
-
-    logger.info(f"Running command: {' '.join(cmd)}")
-
-    try:
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            check=True
+    The binary writes its own 'results.out'; the rest of this script (and the
+    README's output example) expects 'search_results.tsv' in the output
+    directory, so the parsed table is written there.
+    """
+    shapewarp_binary = find_shapewarp_binary()
+    if not shapewarp_binary:
+        logger.error(
+            "SHAPEwarp binary not found. Set $SHAPEWARP_BIN or build it with "
+            "'cd repo/SHAPEwarp && cargo build --release'."
         )
+        return None
 
-        logger.info("SHAPEwarp search completed successfully")
-        logger.debug(f"STDOUT: {result.stdout}")
-
-        return result
-
-    except subprocess.CalledProcessError as e:
+    logger.info(f"Running SHAPEwarp: {shapewarp_binary}")
+    try:
+        results_df = run_real_search(
+            shapewarp_binary,
+            query_file=query_file,
+            database_file=database_file,
+            threads=args.threads,
+            max_reactivity=args.max_reactivity,
+            max_align_overlap=args.max_align_overlap,
+        )
+    except Exception as e:  # missing binary deps, bad input, non-zero exit...
         logger.error(f"SHAPEwarp search failed: {e}")
-        logger.error(f"STDERR: {e.stderr}")
         return None
-    except FileNotFoundError:
-        logger.error(f"SHAPEwarp binary not found: {shapewarp_binary}")
+
+    os.makedirs(output_dir, exist_ok=True)
+    results_file = os.path.join(output_dir, "search_results.tsv")
+    if os.path.exists(results_file) and not getattr(args, "overwrite", False):
+        logger.error(f"{results_file} already exists; pass --overwrite to replace it")
         return None
+    save_dataframe(results_df, results_file, format="tsv")
+    logger.info(f"SHAPEwarp results saved to {results_file}")
+    return results_df
+
 
 def generate_mock_results(query_entries, output_dir):
     """Generate mock search results for testing."""
@@ -297,8 +288,10 @@ def main():
     else:
         search_result = run_shapewarp_search(args.query, args.database, args.output, args)
         if search_result is None:
-            logger.warning("SHAPEwarp search failed, generating mock results instead")
-            results = generate_mock_results(query_entries, args.output)
+            # Real mode must never silently degrade to fabricated results.
+            logger.error("Real SHAPEwarp search failed; re-run with --use-mock "
+                         "for synthetic results")
+            return 1
 
     # Analyze results
     summary = analyze_search_results(args.output)

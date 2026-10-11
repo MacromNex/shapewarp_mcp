@@ -19,6 +19,10 @@ import numpy as np
 from pathlib import Path
 from loguru import logger
 
+# Reuse the MCP library's binary discovery instead of guessing a relative path.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'scripts'))
+from lib.shapewarp import find_shapewarp_binary
+
 # Resolve the bundled demo data relative to the repository root so the
 # documented "cd examples && python use_case_X.py" form works.
 _REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -187,11 +191,13 @@ def analyze_database(db_data):
 def convert_database(input_file, output_file, args):
     """Convert XML database to native binary format using SHAPEwarp."""
 
-    # Check if SHAPEwarp binary exists
-    shapewarp_binary = "target/release/SHAPEwarp"
-    if not os.path.exists(shapewarp_binary):
-        logger.warning(f"SHAPEwarp binary not found at {shapewarp_binary}")
-        logger.info("You need to build SHAPEwarp first. See README.md for instructions.")
+    # Resolve via $SHAPEWARP_BIN / repo/SHAPEwarp/target/release / $PATH.
+    shapewarp_binary = find_shapewarp_binary()
+    if not shapewarp_binary:
+        logger.error(
+            "SHAPEwarp binary not found. Set $SHAPEWARP_BIN or build it with "
+            "'cd repo/SHAPEwarp && cargo build --release'."
+        )
         return False
 
     # Build command for database conversion
@@ -201,8 +207,7 @@ def convert_database(input_file, output_file, args):
         "--dump-db", output_file
     ]
 
-    if args.max_reactivity != 1.0:
-        cmd.extend(["--max-reactivity", str(args.max_reactivity)])
+    # NB: the hidden --dump-db mode accepts no --max-reactivity switch.
 
     logger.info(f"Running conversion command: {' '.join(cmd)}")
 
@@ -349,8 +354,10 @@ def main():
             success = convert_database(args.input, args.output, args)
 
             if not success:
-                logger.warning("Database conversion failed, creating mock database instead")
-                success = create_mock_database(args.output)
+                # Real mode must never silently degrade to a fake placeholder.
+                logger.error("Real database conversion failed; re-run with "
+                             "--use-mock for a synthetic placeholder")
+                return 1
 
         if success:
             logger.info(f"Database conversion completed: {args.output}")
