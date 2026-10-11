@@ -490,6 +490,42 @@ def test_batch_all_fail(tmp_path):
     assert result["num_failed"] == 2
 
 
+def test_cancel_kills_grandchildren(tmp_path):
+    """Cancelling a job must stop the whole process tree, not just the wrapper."""
+    import os
+    import sys as _sys
+    from src.jobs.manager import JobManager
+
+    child = tmp_path / "child.py"
+    child.write_text("import time\ntime.sleep(120)\n")
+    parent = tmp_path / "parent.py"
+    parent.write_text(
+        "import argparse, subprocess, sys, time\n"
+        "p = argparse.ArgumentParser(); p.add_argument('--result-json')\n"
+        "p.parse_args()\n"
+        f"sub = subprocess.Popen([sys.executable, {str(child)!r}])\n"
+        "print('child pid', sub.pid, flush=True)\n"
+        "time.sleep(120)\n")
+
+    jm = JobManager(jobs_dir=tmp_path / "jobs")
+    sub = jm.submit_job(str(parent), {})
+    child_pid = None
+    for _ in range(40):
+        log = jm.get_job_log(sub["job_id"])
+        if log["status"] == "success" and log["log_lines"]:
+            child_pid = int(log["log_lines"][0].split()[-1])
+            break
+        time.sleep(0.2)
+    assert child_pid, "parent never reported its child pid"
+    assert os.path.exists(f"/proc/{child_pid}")
+    assert jm.cancel_job(sub["job_id"])["status"] == "success"
+    for _ in range(40):
+        if not os.path.exists(f"/proc/{child_pid}"):
+            break
+        time.sleep(0.2)
+    assert not os.path.exists(f"/proc/{child_pid}"), "grandchild survived cancellation"
+
+
 # -------------------------------------------------------- job manager ------
 
 def test_build_script_command_bool_list_interpreter():

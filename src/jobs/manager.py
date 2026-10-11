@@ -2,6 +2,7 @@
 
 import json
 import os
+import signal
 import subprocess
 import sys
 import threading
@@ -123,6 +124,10 @@ class JobManager:
                 with open(log_file, 'w') as log:
                     process = subprocess.Popen(
                         cmd,
+                        # Own process group: a job may spawn children (e.g. the
+                        # real SHAPEwarp binary); cancelling must stop the tree,
+                        # not just the wrapper script.
+                        start_new_session=True,
                         stdout=log,
                         stderr=subprocess.STDOUT,
                         cwd=str(Path(script_path).parent.parent)
@@ -233,11 +238,31 @@ class JobManager:
             return {"status": "error", "error": f"Job {job_id} not running"}
 
         self._cancelled.add(job_id)
-        process.terminate()
+
+        def signal_group(sig):
+            try:
+                pgid = os.getpgid(process.pid)
+            except ProcessLookupError:
+                return
+            # Only signal a *different* group: if the child ever shares our
+            # group (e.g. start_new_session was dropped), killpg would take
+            # down this process too.
+            if pgid != os.getpgid(0):
+                try:
+                    os.killpg(pgid, sig)
+                    return
+                except (ProcessLookupError, PermissionError):
+                    pass
+            try:
+                process.send_signal(sig)
+            except ProcessLookupError:
+                pass
+
+        signal_group(signal.SIGTERM)
         try:
             process.wait(timeout=5)
         except subprocess.TimeoutExpired:
-            process.kill()
+            signal_group(signal.SIGKILL)
             process.wait()
 
         metadata = self._load_metadata(job_id) or {"job_id": job_id}
