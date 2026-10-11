@@ -368,6 +368,16 @@ def test_real_mode_without_binary_fails_loudly():
         run_shape_search(QUERY, DATABASE, use_mock=False)
 
 
+def test_setup_commands_report_matches_quick_setup():
+    """reports/setup_commands.json must mirror the real setup script."""
+    sh = (ROOT / "quick_setup.sh").read_text()
+    pip_lines = [l.strip() for l in sh.splitlines()
+                 if l.startswith("./env/bin/pip install")]
+    documented = json.loads((ROOT / "reports" / "setup_commands.json").read_text())
+    assert pip_lines, "quick_setup.sh installs nothing"
+    assert pip_lines[0] in documented["setup_commands"], documented
+
+
 # ----------------------------------------------------------- docs guard ----
 
 def test_readme_tool_tables_match_signatures():

@@ -27,7 +27,9 @@ Common functions are in `scripts/lib/`:
 - `shapewarp.py`: real-binary plumbing (find_shapewarp_binary, run_shapewarp_search,
   dump_database, parse_results_file)
 
-**Total Functions**: 15 inlined functions from original use cases
+**Helpers**: file I/O, config flattening and analysis utilities; the original
+use-case logic is inlined. No fixed function count is stated here because it
+kept drifting (see `git log` for the current set).
 
 ## Environment Requirements
 
@@ -132,11 +134,16 @@ def analyze_reactivity_profiles(input_file: str, output_dir: str = None, normali
 
 ## Dependency Analysis
 
-### Eliminated Dependencies
-- **subprocess**: Removed SHAPEwarp binary calls, using mock mode by default
-- **loguru**: Replaced with simple print statements
-- **matplotlib/seaborn**: Removed plotting functionality (had dtype bug)
-- **complex repo imports**: All functions inlined to shared library
+### Dependency Notes
+- **subprocess**: used by `lib/shapewarp.py` for real mode (`--no-use-mock`);
+  mock mode never shells out. (An earlier version of this file claimed the
+  dependency had been removed entirely, which stopped being true when real
+  mode was wired in.)
+- **loguru**: not used by the `scripts/*.py` entry points (only the
+  `examples/use_case_*.py` scripts log through it)
+- **matplotlib/seaborn**: only `examples/use_case_3_*.py --create-plots`
+  draws figures; the `scripts/*.py` entry points never plot
+- **complex repo imports**: all shared functions live in `scripts/lib/`
 
 ### Remaining Dependencies (Essential Only)
 - **pandas**: Data manipulation and CSV I/O

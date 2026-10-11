@@ -1,6 +1,7 @@
 {
+  "_note": "Kept in sync with quick_setup.sh (which now reuses an existing ./env).",
   "setup_commands": [
     "(command -v mamba >/dev/null 2>&1 && mamba create -p ./env python=3.10 -y) || (command -v conda >/dev/null 2>&1 && conda create -p ./env python=3.10 -y) || (echo \"Warning: Neither mamba nor conda found, creating venv instead\" && python3 -m venv ./env)",
-    "./env/bin/pip install fastmcp loguru click pandas numpy tqdm matplotlib seaborn scipy scikit-learn --ignore-installed"
+    "./env/bin/pip install fastmcp loguru click pandas numpy tqdm matplotlib seaborn scipy scikit-learn pytest --ignore-installed"
   ]
 }
