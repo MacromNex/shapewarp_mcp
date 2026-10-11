@@ -442,7 +442,7 @@ The `configs/` directory contains configuration templates:
 
 | Config | Description | Parameters |
 |--------|-------------|------------|
-| `default_config.json` | Shared default values | General settings, paths, validation |
+| `default_config.json` | Reference template | **Not loaded by any script** - see `configs/README.md` |
 | `shape_search_config.json` | Search parameters | max_reactivity (1.0), max_align_overlap (0.5), use_mock (true) |
 | `database_conversion_config.json` | Conversion settings | output_format, analysis options |
 | `reactivity_analysis_config.json` | Analysis parameters | normalize (false), window_size (15), classification_thresholds ([0.3, 0.7]) |

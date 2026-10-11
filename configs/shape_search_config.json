@@ -1,26 +1,18 @@
 {
   "_description": "Configuration for SHAPE reactivity profile search",
   "_source": "Extracted from examples/use_case_1_shape_search.py",
-
+  "_honored_by": "scripts/shape_search.py (run_shape_search)",
   "search": {
     "max_reactivity": 1.0,
     "max_align_overlap": 0.5,
     "threads": null,
     "use_mock": true
   },
-
   "output": {
-    "format": "tsv",
-    "include_metadata": true
+    "format": "tsv"
   },
-
   "mock_settings": {
     "hits_per_query": 3,
-    "significant_pvalue_threshold": 1e-5
-  },
-
-  "validation": {
-    "validate_input": true,
-    "require_valid_sequences": true
+    "significant_pvalue_threshold": 1e-05
   }
 }

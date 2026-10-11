@@ -6,7 +6,7 @@ Configuration files for SHAPEwarp MCP scripts, extracted from original use case 
 
 | File | Script | Description |
 |------|--------|-------------|
-| `default_config.json` | All scripts | Default values shared across all scripts |
+| `default_config.json` | *none* | **Reference template only - no script loads it.** Values live in the per-script configs below. |
 | `shape_search_config.json` | `shape_search.py` | Search algorithm parameters |
 | `database_conversion_config.json` | `database_conversion.py` | Database conversion and analysis settings |
 | `reactivity_analysis_config.json` | `reactivity_analysis.py` | Analysis and classification parameters |
@@ -14,7 +14,8 @@ Configuration files for SHAPEwarp MCP scripts, extracted from original use case 
 ## Configuration Structure
 
 ### default_config.json
-Contains shared settings used across all scripts:
+**Not loaded by any script** (kept as a reference template; see 'Honoured
+keys' below). It is *not* merged into the per-script configs:
 
 ```json
 {
@@ -58,13 +59,12 @@ Database conversion parameters:
 ```json
 {
   "conversion": {
-    "max_reactivity": 1.0,
     "output_format": "binary",
     "use_mock": true
   },
   "analysis": {
-    "generate_reports": true,
-    "include_global_stats": true
+    "analyze_only": false,
+    "generate_reports": true
   }
 }
 ```
@@ -84,6 +84,38 @@ Analysis parameters:
   }
 }
 ```
+
+## Honoured keys (and what is *not* implemented)
+
+Every key in the shipped `*_config.json` files is read by the corresponding
+script. `--config` accepts the nested sections shown above, a flat dict, or
+explicit CLI flags (CLI wins, then the config file, then the built-in default).
+
+| Config file | Honoured keys |
+|---|---|
+| `shape_search_config.json` | `search.max_reactivity`, `search.max_align_overlap`, `search.threads` (real mode), `search.use_mock`, `output.format` (`tsv`/`csv`/`json`), `mock_settings.hits_per_query`, `mock_settings.significant_pvalue_threshold` |
+| `database_conversion_config.json` | `conversion.output_format` (`binary`/`csv`/`json`), `conversion.use_mock`, `analysis.analyze_only`, `analysis.generate_reports` |
+| `reactivity_analysis_config.json` | `processing.normalize`, `processing.max_reactivity`, `analysis.window_size`, `analysis.classification_thresholds` |
+
+The remaining keys that used to be declared here were **silently ignored**
+(removed in this pass so the files no longer promise behaviour that does not
+exist). If you need one of them, it has to be implemented first:
+
+| Removed key | Intended meaning | Status |
+|---|---|---|
+| `conversion.max_reactivity` (db conversion) | cap reactivities while converting | not implemented - the conversion path only dumps the DB |
+| `analysis.include_global_stats`, `analysis.include_per_transcript_stats` | toggle analysis report sections | not implemented - reports are always written |
+| `output.save_transcript_csv`, `output.save_database_json`, `output.save_analysis_report` | toggle individual report files | not implemented |
+| `output.include_metadata` (search) | embed run metadata in the results | not implemented |
+| `validation.*` (all files) | disable/enable input validation | not implemented - validation always runs |
+| `processing.filter_outliers` (reactivity) | drop reactivity outliers | not implemented |
+| `analysis.include_sliding_window`, `analysis.include_nucleotide_classification` | toggle analysis outputs | not implemented - both are always produced |
+| `output.*` (reactivity: `format`, `save_summary_stats`, `save_nucleotide_data`, `save_window_analysis`, `generate_plots`) | choose/limit output files | not implemented - three CSVs are always written |
+| `classification.structured_threshold`, `classification.flexible_threshold`, `classification.labels` | label thresholds/text | superseded by `analysis.classification_thresholds` |
+| all of `default_config.json` | shared defaults | not loaded |
+
+`tests/test_shapewarp_mcp.py::test_shipped_configs_only_use_honoured_keys`
+guards this: adding a key to a shipped config without wiring it will fail CI.
 
 ## Usage
 

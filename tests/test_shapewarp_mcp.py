@@ -72,6 +72,52 @@ def test_nested_config_is_honoured(tmp_path):
     assert result["summary"]["total_hits"] == 7
 
 
+# ---------------------------------------------------------- config keys ----
+
+#: Keys each shipped config is allowed to declare. Everything listed here is
+#: read by the matching script; adding a key without wiring it up must fail.
+HONOURED_CONFIG_KEYS = {
+    "shape_search_config.json": {
+        "max_reactivity", "max_align_overlap", "threads", "use_mock",
+        "format", "output_format", "hits_per_query", "mock_hits_per_query",
+        "significant_pvalue_threshold",
+    },
+    "database_conversion_config.json": {
+        "output_format", "use_mock", "analyze_only", "generate_reports",
+    },
+    "reactivity_analysis_config.json": {
+        "normalize", "max_reactivity", "window_size", "classification_thresholds",
+    },
+}
+
+
+def test_shipped_configs_only_use_honoured_keys():
+    from scripts.lib.io import flatten_config
+
+    for name, allowed in HONOURED_CONFIG_KEYS.items():
+        raw = json.loads((ROOT / "configs" / name).read_text())
+        ignored = set(flatten_config(raw)) - allowed
+        assert not ignored, f"{name} declares keys the code ignores: {sorted(ignored)}"
+
+
+def test_documented_hits_per_query_key_is_honoured(tmp_path):
+    from scripts.shape_search import run_shape_search
+
+    cfg = json.loads((ROOT / "configs" / "shape_search_config.json").read_text())
+    cfg["mock_settings"]["hits_per_query"] = 5
+    result = run_shape_search(QUERY, DATABASE, config=cfg)
+    assert result["summary"]["total_hits"] == 5
+
+
+def test_output_format_key_is_honoured(tmp_path):
+    from scripts.shape_search import run_shape_search
+
+    result = run_shape_search(QUERY, DATABASE, output_dir=tmp_path,
+                              config={"output": {"format": "csv"}})
+    assert result["output_file"].endswith("search_results.csv")
+    assert (tmp_path / "search_results.csv").exists()
+
+
 # ------------------------------------------------------------- jsonable ----
 
 def test_to_jsonable_handles_dataframes_and_nan():

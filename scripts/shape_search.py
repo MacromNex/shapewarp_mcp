@@ -106,7 +106,13 @@ def run_shape_search(
     if config.get("use_mock", True):
         results_df = generate_mock_search_results(
             query_entries,
-            num_hits_per_query=config.get("mock_hits_per_query", 3)
+            # 'hits_per_query' is the name documented in configs/README.md;
+            # 'mock_hits_per_query' is the historical internal name. The
+            # documented name must win, otherwise DEFAULT_CONFIG's internal
+            # key would shadow it.
+            num_hits_per_query=config.get(
+                "hits_per_query", config.get("mock_hits_per_query", 3)
+            )
         )
         search_method = "mock"
     else:
@@ -128,13 +134,24 @@ def run_shape_search(
     # Analyze results
     summary = analyze_search_results(results_df, config)
 
-    # Save output if requested
+    # Save output if requested. 'output.format' in the shipped config flattens
+    # to 'format'; support both spellings (tsv/csv/json).
     output_file = None
     if output_dir:
         output_dir = Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
-        output_file = output_dir / "search_results.tsv"
-        save_dataframe(results_df, output_file, format="tsv")
+        # 'output.format' is the documented spelling (flattened to 'format');
+        # DEFAULT_CONFIG carries the internal 'output_format'.
+        output_format = str(
+            config.get("format", config.get("output_format", "tsv"))
+        ).lower()
+        if output_format not in ("tsv", "csv", "json"):
+            raise ValueError(
+                f"Unsupported output_format {output_format!r}: expected "
+                "'tsv', 'csv' or 'json'"
+            )
+        output_file = output_dir / f"search_results.{output_format}"
+        save_dataframe(results_df, output_file, format=output_format)
 
     return to_jsonable({
         "results": results_df,
