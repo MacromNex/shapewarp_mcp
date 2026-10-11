@@ -566,8 +566,11 @@ python scripts/shape_search.py --query examples/data/query.txt --database exampl
 # Run MCP server in dev mode
 fastmcp dev inspector src/server.py
 
-# Test with MCP inspector
-npx @anthropic/mcp-inspector src/server.py
+# Test with the MCP inspector - interactive web UI (http://127.0.0.1:6274)
+npx @modelcontextprotocol/inspector ./env/bin/python src/server.py
+
+# ...or the non-interactive CLI form
+npx @modelcontextprotocol/inspector --cli ./env/bin/python src/server.py --method tools/list
 ```
 
 ### Mock vs Real Mode
