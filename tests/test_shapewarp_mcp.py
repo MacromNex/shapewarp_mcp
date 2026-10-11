@@ -218,6 +218,27 @@ def test_flatten_config_accepts_a_path(tmp_path):
     assert flatten_config(str(cfg))["max_reactivity"] == 2.5
 
 
+@pytest.mark.parametrize("bad", [-3, 2.5, True])
+def test_get_job_log_rejects_bad_tail(tmp_path, bad):
+    """A negative/odd tail used to return the wrong slice silently."""
+    from src.jobs.manager import JobManager
+
+    jm = JobManager(jobs_dir=tmp_path)
+    with pytest.raises(ValueError):
+        jm.get_job_log("whatever", tail=bad)
+
+
+def test_get_job_log_tail_zero_returns_everything(tmp_path):
+    from src.jobs.manager import JobManager
+
+    job = tmp_path / "abcd"
+    job.mkdir(parents=True)
+    (job / "job.log").write_text("".join(f"l{i}\n" for i in range(5)))
+    (job / "metadata.json").write_text("{}")
+    log = JobManager(jobs_dir=tmp_path).get_job_log("abcd", tail=0)
+    assert len(log["log_lines"]) == 5 and log["total_lines"] == 5
+
+
 # ------------------------------------------------------------------ CLI ----
 
 def test_cli_bad_input_exits_nonzero():

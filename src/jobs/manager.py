@@ -212,7 +212,15 @@ class JobManager:
         }
 
     def get_job_log(self, job_id: str, tail: int = 50) -> Dict[str, Any]:
-        """Get log output from a job."""
+        """Get log output from a job.
+
+        ``tail`` is the number of lines from the end (0 = the whole log). A
+        negative value used to slice from the front and silently return the
+        wrong lines, so it is rejected.
+        """
+        if not isinstance(tail, int) or isinstance(tail, bool) or tail < 0:
+            raise ValueError(f"tail must be a non-negative integer, got {tail!r}")
+
         job_dir = self.jobs_dir / job_id
         log_file = job_dir / "job.log"
 
