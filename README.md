@@ -391,9 +391,12 @@ Run analyze_reactivity_profiles on @examples/data/query.txt with normalize True 
 
 **Using Script:**
 ```bash
-for f in examples/data/query*.txt; do
-  python scripts/shape_search.py --query "$f" --database examples/data/test.db --output results/batch/
-done
+# NB: examples/data/query*.txt also matches the malformed error fixtures
+# (query_invalid_*, query_truncated_*), which are rejected by design - list
+# the valid query files explicitly, or use the batch --query form.
+python scripts/shape_search.py \
+  --query examples/data/query.txt examples/data/query_align.txt examples/data/valid_query.txt \
+  --database examples/data/test.db --output results/batch/
 ```
 
 **Using MCP (in Claude Code):**
