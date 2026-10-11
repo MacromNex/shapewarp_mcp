@@ -1,5 +1,12 @@
 # Step 7: Final Validation Checklist
 
+> **Historical upstream artifact (kept for the record).** This file was written by
+> the original author and describes the repository *before* the 2026-10 review
+> and fix passes. Some details are therefore outdated - e.g. flags, package
+> names and counts that no longer exist. For the current, verified behaviour
+> use `README.md` and `review report/shapewarp-mcp-execution-log-1008.md`.
+
+
 ## ✅ Validation Complete - All Tasks Completed Successfully
 
 ### Pre-flight Server Validation ✅

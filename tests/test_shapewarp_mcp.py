@@ -789,6 +789,18 @@ def test_docs_do_not_show_a_bare_success_for_mock_runs():
                 f"{doc} quotes a success headline without the method marker"
 
 
+def test_historical_reports_are_labelled():
+    """Every preserved upstream step report must say it is historical."""
+    reports = sorted((ROOT / "reports").glob("step*.md"))
+    assert reports, "no upstream step reports found"
+    for report in reports:
+        text = report.read_text()
+        assert "Historical upstream artifact" in text, \
+            f"{report.name} is not labelled as historical"
+        assert "execution-log-1008.md" in text, \
+            f"{report.name} does not point at the current execution log"
+
+
 # ----------------------------------------------------------- docs guard ----
 
 def test_readme_tool_tables_match_signatures():

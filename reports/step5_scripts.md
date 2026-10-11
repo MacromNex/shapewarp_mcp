@@ -1,5 +1,12 @@
 # Step 5: Scripts Extraction Report
 
+> **Historical upstream artifact (kept for the record).** This file was written by
+> the original author and describes the repository *before* the 2026-10 review
+> and fix passes. Some details are therefore outdated - e.g. flags, package
+> names and counts that no longer exist. For the current, verified behaviour
+> use `README.md` and `review report/shapewarp-mcp-execution-log-1008.md`.
+
+
 ## Extraction Information
 - **Extraction Date**: 2025-12-24
 - **Total Scripts**: 3
