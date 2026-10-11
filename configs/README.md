@@ -173,7 +173,7 @@ result = run_shape_search(
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `normalize` | false | Normalize reactivity values to [0,1] |
-| `max_reactivity` | 10.0 | Maximum reactivity for outlier filtering |
+| `max_reactivity` | 10.0 | Cap reactivities before analysis (applied even when `normalize` is false) |
 | `window_size` | 15 | Sliding window size for analysis |
 | `classification_thresholds` | [0.3, 0.7] | Thresholds for structured/flexible classification |
 

@@ -33,9 +33,13 @@ def normalize_reactivities(reactivities: List[float],
     if len(valid_values) == 0:
         return reactivities  # All NaN, return as-is
 
-    # Cap values if max_value is specified
+    # Cap values if max_value is specified. The cap must be applied to the
+    # array that gets normalised, otherwise values above the cap stay in the
+    # output and can exceed 1 (the function promises [0, 1]).
     if max_value is not None:
-        valid_values = np.clip(valid_values, None, max_value)
+        values = np.where(np.isnan(values), np.nan,
+                          np.minimum(values, max_value))
+        valid_values = values[~np.isnan(values)]
 
     # Normalize to [0, 1] range
     min_val = np.min(valid_values)

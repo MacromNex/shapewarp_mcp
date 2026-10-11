@@ -403,6 +403,37 @@ def test_get_job_log_survives_non_utf8(tmp_path):
     assert "bad" in log["log_lines"][0]
 
 
+def test_normalize_reactivities_stays_in_unit_range_with_cap():
+    """Capping must apply to the normalised array, not only to min/max."""
+    from scripts.lib.utils import normalize_reactivities
+
+    out = normalize_reactivities(np.array([0.0, 0.5, 3.0, 5.9]), max_value=0.2)
+    assert max(out) <= 1.0, out
+    assert max(out) == 1.0 and min(out) == 0.0
+
+
+def test_max_reactivity_caps_even_without_normalize():
+    """use_case_3 / real SHAPEwarp cap unconditionally, not just when normalising."""
+    from scripts.reactivity_analysis import run_reactivity_analysis
+
+    uncapped = run_reactivity_analysis(QUERY)
+    capped = run_reactivity_analysis(QUERY, max_reactivity=0.2)
+
+    assert uncapped["analysis_summary"]["global_reactivity_stats"]["max"] > 0.2
+    assert capped["analysis_summary"]["global_reactivity_stats"]["max"] == 0.2
+    dist = capped["analysis_summary"]["classification_distribution"]
+    assert dist.get("structured", 0) == 100, dist
+
+
+def test_mcp_tool_forwards_max_reactivity():
+    from src.server import analyze_reactivity_profiles
+
+    result = analyze_reactivity_profiles(str(QUERY), max_reactivity=0.2)
+    assert result["status"] == "success"
+    assert result["metadata"]["config"]["max_reactivity"] == 0.2
+    assert result["analysis_summary"]["global_reactivity_stats"]["max"] == 0.2
+
+
 # ----------------------------------------------------------- thresholds ----
 
 def test_classification_thresholds_applied():

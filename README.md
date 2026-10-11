@@ -153,8 +153,8 @@ python scripts/reactivity_analysis.py \
 - `--window-size`: Sliding window size for analysis, must be >= 1 (default: config value or 15)
 - `--classification-thresholds LOW HIGH`: Reactivity cut-offs for the
   structured/flexible classification (default: config value or 0.3 0.7)
-- `--max-reactivity`: Maximum reactivity value used when capping outliers
-  (default: config value or 10.0)
+- `--max-reactivity`: Cap reactivities at this value before analysis, applied
+  even without `--normalize` (default: config value or 10.0)
 - `--config, -c`: Configuration file, JSON with the documented nested sections (optional)
 - `--result-json`: Write a machine-readable JSON summary of the run
 
@@ -301,7 +301,7 @@ These tools return results immediately (< 1 second):
 |------|-------------|------------|
 | `search_shape_profiles` | Search for similar RNA structures using SHAPE profiles | `query_file`, `database_file`, `output_dir`, `config_file`, `max_reactivity`, `max_align_overlap`, `use_mock` |
 | `convert_database_format` | Convert between database formats and analyze | `input_file`, `output_file`, `config_file`, `output_format`, `use_mock` |
-| `analyze_reactivity_profiles` | Analyze SHAPE reactivity with statistics | `input_file`, `output_dir`, `config_file`, `normalize`, `window_size`, `classification_thresholds` |
+| `analyze_reactivity_profiles` | Analyze SHAPE reactivity with statistics | `input_file`, `output_dir`, `config_file`, `normalize`, `window_size`, `classification_thresholds`, `max_reactivity` |
 
 ### Long-Running Tasks (Submit API)
 

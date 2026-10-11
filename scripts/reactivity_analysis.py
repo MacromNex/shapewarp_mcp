@@ -21,6 +21,7 @@ import json
 from pathlib import Path
 from typing import Union, Optional, Dict, Any
 
+import numpy as np
 import pandas as pd
 
 # Import shared library functions
@@ -125,11 +126,15 @@ def run_reactivity_analysis(
     for entry in query_entries:
         # Apply normalization if requested
         reactivities = entry['reactivities']
+        # Cap reactivities at max_reactivity. use_case_3 applies this filter
+        # unconditionally (not only when normalising), and the real SHAPEwarp
+        # --max-reactivity behaves the same way.
+        max_reactivity = config.get("max_reactivity")
+        if max_reactivity is not None:
+            reactivities = np.where(np.isnan(reactivities), np.nan,
+                                    np.minimum(reactivities, max_reactivity))
         if config.get("normalize", False):
-            reactivities = normalize_reactivities(
-                reactivities,
-                max_value=config.get("max_reactivity")
-            )
+            reactivities = normalize_reactivities(reactivities)
 
         # Update entry with potentially normalized reactivities
         processed_entry = {**entry, 'reactivities': reactivities}
