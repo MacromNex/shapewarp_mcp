@@ -95,6 +95,11 @@ def calculate_sliding_window_stats(reactivities: List[float],
     Returns:
         DataFrame with window statistics
     """
+    if not isinstance(window_size, int) or window_size < 1:
+        raise ValueError(
+            f"window_size must be a positive integer, got {window_size!r}"
+        )
+
     results = []
     values = np.array(reactivities, dtype=float)
 

@@ -150,7 +150,7 @@ python scripts/reactivity_analysis.py \
 - `--input, -i`: RNA sequences with SHAPE reactivities (required)
 - `--output, -o`: Output directory for analysis results (omit it to run without writing files)
 - `--normalize`: Normalize reactivity values to [0, 1] (flag; default: config value or false)
-- `--window-size`: Sliding window size for analysis (default: config value or 15)
+- `--window-size`: Sliding window size for analysis, must be >= 1 (default: config value or 15)
 - `--classification-thresholds LOW HIGH`: Reactivity cut-offs for the
   structured/flexible classification (default: config value or 0.3 0.7)
 - `--max-reactivity`: Maximum reactivity value used when capping outliers

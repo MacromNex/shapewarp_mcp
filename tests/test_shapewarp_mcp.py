@@ -354,6 +354,55 @@ def test_output_format_invalid_raises():
                                 config={"output_format": "yaml"})
 
 
+@pytest.mark.parametrize("bad", [0, -1, 1.5, "big", True])
+def test_window_size_must_be_a_positive_integer(bad):
+    from scripts.reactivity_analysis import run_reactivity_analysis
+
+    with pytest.raises(ValueError):
+        run_reactivity_analysis(QUERY, window_size=bad)
+
+
+@pytest.mark.parametrize("window", [1, 5, 15, 100])
+def test_window_size_row_count(window):
+    from scripts.reactivity_analysis import run_reactivity_analysis
+
+    result = run_reactivity_analysis(QUERY, window_size=window)
+    assert len(result["sliding_window_analysis"]) == 100 - window + 1
+
+
+def test_sliding_window_helper_rejects_non_positive():
+    from scripts.lib.utils import calculate_sliding_window_stats
+
+    with pytest.raises(ValueError):
+        calculate_sliding_window_stats(np.arange(5.0), 0)
+
+
+def test_cli_window_size_zero_exits_nonzero():
+    proc = _run(["scripts/reactivity_analysis.py", "--input", str(QUERY),
+                 "--window-size", "0"])
+    assert proc.returncode != 0, proc.stdout
+
+
+def test_get_job_log_survives_non_utf8(tmp_path):
+    from src.jobs.manager import JobManager
+
+    script = tmp_path / "binary_out.py"
+    script.write_text("import sys, argparse\n"
+                      "p = argparse.ArgumentParser(); p.add_argument('--result-json')\n"
+                      "p.parse_args()\n"
+                      "sys.stdout.buffer.write(b'\\xffbad')\n")
+    jm = JobManager(jobs_dir=tmp_path / "jobs")
+    sub = jm.submit_job(str(script), {})
+    for _ in range(60):
+        status = jm.get_job_status(sub["job_id"])["status"]
+        if status in ("completed", "failed"):
+            break
+        time.sleep(0.2)
+    log = jm.get_job_log(sub["job_id"])
+    assert log["status"] == "success"
+    assert "bad" in log["log_lines"][0]
+
+
 # ----------------------------------------------------------- thresholds ----
 
 def test_classification_thresholds_applied():

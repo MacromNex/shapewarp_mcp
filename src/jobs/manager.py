@@ -214,7 +214,9 @@ class JobManager:
         if not log_file.exists():
             return {"status": "error", "error": f"Log not found for job {job_id}"}
 
-        with open(log_file) as f:
+        # A crashed child (e.g. a native tool dumping binary to stdout) must not
+        # make the log tool raise; decode lossily instead.
+        with open(log_file, encoding="utf-8", errors="replace") as f:
             lines = f.readlines()
 
         return {

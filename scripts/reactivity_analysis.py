@@ -79,6 +79,14 @@ def run_reactivity_analysis(
     input_file = Path(input_file)
     config = {**DEFAULT_CONFIG, **flatten_config(config), **kwargs}
 
+    raw_window = config.get("window_size", 15)
+    if (isinstance(raw_window, bool) or not isinstance(raw_window, (int, float))
+            or raw_window != int(raw_window) or int(raw_window) < 1):
+        raise ValueError(
+            f"window_size must be a positive integer, got {raw_window!r}"
+        )
+    config["window_size"] = int(raw_window)
+
     thresholds = tuple(config.get("classification_thresholds", (0.3, 0.7)))
     if len(thresholds) != 2:
         raise ValueError(
