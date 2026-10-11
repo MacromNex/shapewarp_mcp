@@ -111,10 +111,12 @@ python scripts/shape_search.py \
 **Parameters:**
 - `--query, -q`: Query file with RNA sequences and SHAPE reactivities (required)
 - `--database, -d`: Database file with reference structures (required)
-- `--output, -o`: Output directory for search results (default: results/)
-- `--max-reactivity`: Maximum reactivity value threshold (default: 1.0)
-- `--max-align-overlap`: Maximum alignment overlap (default: 0.5)
-- `--config, -c`: Configuration file (optional)
+- `--output, -o`: Output directory for search results (omit it to run without writing files)
+- `--max-reactivity`: Maximum reactivity value threshold (default: config value or 1.0)
+- `--max-align-overlap`: Maximum alignment overlap (default: config value or 0.5)
+- `--use-mock` / `--no-use-mock`: emit synthetic results (default) or run the real SHAPEwarp binary
+- `--config, -c`: Configuration file, JSON with the documented nested sections (optional)
+- `--result-json`: Write a machine-readable JSON summary of the run
 
 #### Database Format Conversion
 
@@ -127,9 +129,12 @@ python scripts/database_conversion.py \
 
 **Parameters:**
 - `--input, -i`: Input XML database file (required)
-- `--output, -o`: Output file path (default: auto-generated)
-- `--output-format`: Output format - "binary", "csv", "json" (default: "binary")
-- `--config, -c`: Configuration file (optional)
+- `--output, -o`: Output file path (omit it to only analyse the database)
+- `--output-format`: Output format - "binary", "csv", "json" (default: config value or "binary")
+- `--analyze-only`: Analyse the database without converting it
+- `--use-mock` / `--no-use-mock`: mock binary writer (default) or the real SHAPEwarp `--dump-db`
+- `--config, -c`: Configuration file, JSON with the documented nested sections (optional)
+- `--result-json`: Write a machine-readable JSON summary of the run
 
 #### SHAPE Reactivity Analysis
 
@@ -143,12 +148,15 @@ python scripts/reactivity_analysis.py \
 
 **Parameters:**
 - `--input, -i`: RNA sequences with SHAPE reactivities (required)
-- `--output, -o`: Output directory for analysis results (default: results/)
-- `--normalize`: Normalize reactivity values (flag)
-- `--window-size`: Sliding window size for analysis (default: 15)
+- `--output, -o`: Output directory for analysis results (omit it to run without writing files)
+- `--normalize`: Normalize reactivity values to [0, 1] (flag; default: config value or false)
+- `--window-size`: Sliding window size for analysis (default: config value or 15)
 - `--classification-thresholds LOW HIGH`: Reactivity cut-offs for the
-  structured/flexible classification (default: 0.3 0.7; also settable via
-  `--config`)
+  structured/flexible classification (default: config value or 0.3 0.7)
+- `--max-reactivity`: Maximum reactivity value used when capping outliers
+  (default: config value or 10.0)
+- `--config, -c`: Configuration file, JSON with the documented nested sections (optional)
+- `--result-json`: Write a machine-readable JSON summary of the run
 
 ---
 

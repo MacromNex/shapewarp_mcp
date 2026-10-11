@@ -519,6 +519,29 @@ def test_setup_commands_report_matches_quick_setup():
     assert pip_lines[0] in documented["setup_commands"], documented
 
 
+@pytest.mark.parametrize("script", [
+    "scripts/shape_search.py",
+    "scripts/database_conversion.py",
+    "scripts/reactivity_analysis.py",
+])
+def test_readme_documents_every_script_flag(script):
+    """Every argparse long option must be mentioned in README.md."""
+    import ast
+
+    src = (ROOT / script).read_text()
+    tree = ast.parse(src)
+    options = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "add_argument":
+            for arg in node.args:
+                if (isinstance(arg, ast.Constant) and isinstance(arg.value, str)
+                        and arg.value.startswith("--")):
+                    options.add(arg.value.split()[0])
+    readme = (ROOT / "README.md").read_text()
+    missing = sorted(opt for opt in options if opt not in readme)
+    assert not missing, f"{script}: flags missing from README: {missing}"
+
+
 # ----------------------------------------------------------- docs guard ----
 
 def test_readme_tool_tables_match_signatures():

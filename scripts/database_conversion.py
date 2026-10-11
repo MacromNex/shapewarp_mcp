@@ -36,7 +36,6 @@ from lib.utils import create_mock_binary_database
 # Configuration (extracted from use case)
 # ==============================================================================
 DEFAULT_CONFIG = {
-    "max_reactivity": 1.0,
     "output_format": "binary",
     "analyze_only": False,
     "generate_reports": True,
@@ -343,11 +342,6 @@ def main():
         help='Only analyze the input file without conversion'
     )
     parser.add_argument(
-        '--max-reactivity', type=float, default=None,
-        help='Maximum value to which reactivities will be capped '
-             '(default: config value or 1.0)'
-    )
-    parser.add_argument(
         '--use-mock', action=argparse.BooleanOptionalAction, default=None,
         help='Use the mock conversion (default: config value or True)'
     )
@@ -371,7 +365,6 @@ def main():
     cli_overrides = {
         key: value for key, value in {
             "analyze_only": args.analyze_only,
-            "max_reactivity": args.max_reactivity,
             "use_mock": args.use_mock,
             "output_format": args.output_format,
         }.items() if value is not None
