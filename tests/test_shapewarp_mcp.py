@@ -307,6 +307,20 @@ def test_malformed_fixture_exits_nonzero_on_the_cli():
     assert proc.returncode != 0, proc.stdout
 
 
+def test_cli_marks_mock_results():
+    """Synthetic results must not be reported as a plain success."""
+    proc = _run(["scripts/shape_search.py", "--query", str(QUERY),
+                 "--database", str(DATABASE)])
+    assert proc.returncode == 0
+    assert "MOCK" in proc.stdout
+
+    real = _run(["scripts/shape_search.py", "--query", str(QUERY),
+                 "--database", str(DATABASE), "--no-use-mock"])
+    assert real.returncode == 0
+    out = real.stdout
+    assert "MOCK" not in out and "shapewarp" in out
+
+
 # ----------------------------------------------------------------- mock ----
 
 def test_short_query_mock_does_not_crash():

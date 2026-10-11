@@ -209,6 +209,7 @@ def run_batch_shape_search(
             file_results.append({
                 "query_file": str(query_file),
                 "status": "success",
+                "search_method": res["metadata"].get("search_method"),
                 "output_file": res.get("output_file"),
                 "total_hits": summary.get("total_hits"),
                 "significant_hits": summary.get("significant_hits"),
@@ -379,6 +380,10 @@ def main():
                 print(f"⚠️ Batch search {result['status']}: "
                       f"{result['num_succeeded']}/{result['num_query_files']} "
                       f"files succeeded")
+            methods = {f.get("search_method") for f in result["files"]}
+            if methods == {"mock"}:
+                print("   ⚠️  MOCK mode: these hits are synthetic, not a real "
+                      "SHAPEwarp search (pass --no-use-mock)")
             print(f"   Total hits: {result['total_hits']}")
             print(f"   Significant hits: {result['significant_hits']}")
             for failure in result["failures"]:
@@ -398,8 +403,12 @@ def main():
             **cli_overrides
         )
 
-        # Print summary
-        print(f"✅ Search completed successfully")
+        # Print summary. Mock results are fabricated, so say so explicitly.
+        if result["metadata"]["search_method"] == "mock":
+            print("✅ Search completed (MOCK mode: synthetic results, not a real "
+                  "search - pass --no-use-mock for actual SHAPEwarp output)")
+        else:
+            print(f"✅ Search completed successfully ({result['metadata']['search_method']})")
         print(f"   Queries processed: {result['metadata']['num_queries']}")
         print(f"   Total hits: {result['summary']['total_hits']}")
         print(f"   Significant hits: {result['summary']['significant_hits']}")

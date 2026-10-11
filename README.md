@@ -36,7 +36,7 @@ SHAPEwarp MCP provides tools for analyzing RNA secondary structure through SHAPE
 │   ├── shape_search.py     # SHAPE profile similarity search
 │   ├── database_conversion.py # Database format conversion and analysis
 │   ├── reactivity_analysis.py # SHAPE reactivity statistical analysis
-│   └── lib/                # Shared utilities (15 functions)
+│   └── lib/                # Shared utilities (io, utils, shapewarp)
 ├── examples/
 │   └── data/               # Demo data (11 test files)
 ├── configs/                # Configuration files (4 configs)
