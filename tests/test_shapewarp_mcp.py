@@ -74,6 +74,38 @@ def test_nested_config_is_honoured(tmp_path):
     assert result["summary"]["total_hits"] == 7
 
 
+# -------------------------------------------------- example scripts ----
+
+MALFORMED_FIXTURES = [
+    "query_invalid_base", "query_invalid_lengths", "query_invalid_reactivity",
+    "query_truncated_sequence", "query_truncated_reactivities",
+    "query_empty_sequence",
+]
+
+
+@pytest.mark.parametrize("fixture", MALFORMED_FIXTURES)
+def test_use_case_1_rejects_malformed_input(fixture, tmp_path):
+    proc = _run(["examples/use_case_1_shape_search.py", "--use-mock",
+                 "--query", str(EXAMPLES / f"{fixture}.txt"),
+                 "--database", str(DATABASE),
+                 "--output", str(tmp_path / "out")])
+    assert proc.returncode != 0, proc.stdout + proc.stderr
+
+
+@pytest.mark.parametrize("fixture", MALFORMED_FIXTURES)
+def test_use_case_3_rejects_malformed_input(fixture, tmp_path):
+    proc = _run(["examples/use_case_3_reactivity_analysis.py",
+                 "--input", str(EXAMPLES / f"{fixture}.txt"),
+                 "--output", str(tmp_path / "out")])
+    assert proc.returncode != 0, proc.stdout + proc.stderr
+
+
+def test_use_case_3_accepts_valid_input(tmp_path):
+    proc = _run(["examples/use_case_3_reactivity_analysis.py",
+                 "--input", str(QUERY), "--output", str(tmp_path / "out")])
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
 # ---------------------------------------------------------- config keys ----
 
 #: Keys each shipped config is allowed to declare. Everything listed here is

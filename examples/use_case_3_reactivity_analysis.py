@@ -19,6 +19,9 @@ import seaborn as sns
 from pathlib import Path
 from loguru import logger
 
+# The shared helpers (lib.io / lib.utils) live under scripts/.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'scripts'))
+
 # Resolve the bundled demo data relative to the repository root so the
 # documented "cd examples && python use_case_X.py" form works.
 _REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -67,43 +70,34 @@ def parse_arguments():
     return parser.parse_args()
 
 def parse_query_file(query_file):
-    """Parse SHAPEwarp query file format."""
+    """Parse and validate a SHAPEwarp query file.
+
+    Delegates to the shared strict parser (malformed entries must be reported,
+    not silently dropped) and keeps reactivities as numpy arrays for the
+    statistics/plotting helpers below.
+    """
+    from lib.io import parse_shape_query_file, validate_shape_data
+
     logger.info(f"Parsing query file: {query_file}")
-
-    query_entries = []
-
     try:
-        with open(query_file, 'r') as f:
-            lines = f.readlines()
-
-        # SHAPEwarp query format: id, sequence, reactivities (comma-separated)
-        for i in range(0, len(lines), 4):  # Every 4 lines is one entry
-            if i + 2 < len(lines):
-                entry_id = lines[i].strip()
-                sequence = lines[i + 1].strip()
-                reactivities_str = lines[i + 2].strip()
-
-                # Parse reactivities
-                reactivities = []
-                for r in reactivities_str.split(','):
-                    try:
-                        reactivities.append(float(r))
-                    except ValueError:
-                        reactivities.append(np.nan)
-
-                query_entries.append({
-                    'id': entry_id,
-                    'sequence': sequence,
-                    'reactivities': np.array(reactivities)
-                })
-
-                logger.info(f"Parsed: {entry_id}, length: {len(sequence)}, reactivities: {len(reactivities)}")
-
+        query_entries = parse_shape_query_file(query_file)
     except Exception as e:
         logger.error(f"Error parsing query file: {e}")
         return []
 
+    errors = validate_shape_data(query_entries)
+    if errors:
+        logger.error("Input validation failed: " + "; ".join(errors))
+        return []
+
+    for entry in query_entries:
+        entry['reactivities'] = np.array(entry['reactivities'])
+        logger.info(
+            f"Parsed: {entry['id']}, length: {len(entry['sequence'])}, "
+            f"reactivities: {len(entry['reactivities'])}"
+        )
     return query_entries
+
 
 def calculate_basic_statistics(reactivities):
     """Calculate basic statistics for reactivity profile."""

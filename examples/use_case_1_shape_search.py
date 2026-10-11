@@ -96,41 +96,32 @@ def validate_input_files(query_file, database_file):
     return True
 
 def parse_query_file(query_file):
-    """Parse SHAPEwarp query file format."""
-    query_entries = []
+    """Parse and validate a SHAPEwarp query file.
+
+    Delegates to the shared strict parser so malformed entries are reported
+    instead of silently skipped (the inlined copy used to drop truncated
+    entries and coerce non-numeric reactivities to NaN).
+    """
+    from lib.io import parse_shape_query_file, validate_shape_data
 
     try:
-        with open(query_file, 'r') as f:
-            lines = f.readlines()
-
-        # SHAPEwarp query format: id, sequence, reactivities (comma-separated)
-        for i in range(0, len(lines), 4):  # Every 4 lines is one entry
-            if i + 2 < len(lines):
-                entry_id = lines[i].strip()
-                sequence = lines[i + 1].strip()
-                reactivities_str = lines[i + 2].strip()
-
-                # Parse reactivities
-                reactivities = []
-                for r in reactivities_str.split(','):
-                    try:
-                        reactivities.append(float(r))
-                    except ValueError:
-                        reactivities.append(np.nan)
-
-                query_entries.append({
-                    'id': entry_id,
-                    'sequence': sequence,
-                    'reactivities': reactivities
-                })
-
-                logger.info(f"Parsed query: {entry_id}, sequence length: {len(sequence)}, reactivities: {len(reactivities)}")
-
+        query_entries = parse_shape_query_file(query_file)
     except Exception as e:
         logger.error(f"Error parsing query file: {e}")
         return []
 
+    errors = validate_shape_data(query_entries)
+    if errors:
+        logger.error("Input validation failed: " + "; ".join(errors))
+        return []
+
+    for entry in query_entries:
+        logger.info(
+            f"Parsed query: {entry['id']}, sequence length: "
+            f"{len(entry['sequence'])}, reactivities: {len(entry['reactivities'])}"
+        )
     return query_entries
+
 
 def run_shapewarp_search(query_file, database_file, output_dir, args):
     """Run the real SHAPEwarp binary and normalise its output for analysis.
