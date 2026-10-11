@@ -75,33 +75,32 @@ class MCPTestRunner:
             return False
 
     def test_tool_discovery(self) -> bool:
-        """Test that tools can be discovered via MCP."""
+        """Test that the server actually advertises the expected tools."""
         try:
-            # This would normally be done via MCP client
-            # For now, we simulate discovery by checking server module
+            import asyncio
+
             from src.server import mcp
 
-            # Count expected tools
-            expected_tools = [
+            expected = {
                 "get_job_status", "get_job_result", "get_job_log",
                 "cancel_job", "list_jobs",
                 "search_shape_profiles", "convert_database_format",
                 "analyze_reactivity_profiles",
                 "submit_shape_search", "submit_database_conversion",
-                "submit_reactivity_analysis", "submit_batch_shape_search"
-            ]
-
-            # Check tool registration (this is a proxy test)
-            import inspect
-            tool_functions = [name for name, obj in inspect.getmembers(mcp.__class__)
-                             if hasattr(obj, '_tool_config')]
-
-            self.log_test("tool_discovery", "passed",
-                         {"expected_count": len(expected_tools),
-                          "found_functions": len(tool_functions),
-                          "details": "Tool discovery proxy test passed"})
-            return True
-
+                "submit_reactivity_analysis", "submit_batch_shape_search",
+            }
+            # FastMCP 4: list_tools() is async. The previous version counted
+            # attributes with '_tool_config' (always 0) and reported "passed"
+            # without asserting anything.
+            discovered = {t.name for t in asyncio.run(mcp.list_tools())}
+            missing = sorted(expected - discovered)
+            success = not missing
+            self.log_test("tool_discovery",
+                          "passed" if success else "failed",
+                          {"expected_count": len(expected),
+                           "discovered_count": len(discovered),
+                           "missing": missing})
+            return success
         except Exception as e:
             self.log_test("tool_discovery", "error", {"error": str(e)})
             return False
