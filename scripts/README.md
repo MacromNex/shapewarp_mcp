@@ -170,13 +170,19 @@ binary and says so explicitly instead of silently mocking.
 All scripts tested successfully with example data:
 
 ```bash
-# Test 1: Shape Search
+# Test 1: Shape Search (mock is the default - headline says so, hits are synthetic)
 python scripts/shape_search.py --query examples/data/query.txt --database examples/data/test.db --output results/test_script1
-✅ Search completed successfully
+✅ Search completed (MOCK mode: synthetic results, not a real search - pass --no-use-mock for actual SHAPEwarp output)
    Queries processed: 1
    Total hits: 3
    Significant hits: 3
-   Best score: 98.59
+   Best score: <random in mock mode - scores/p-values are generated>
+
+# ...with the compiled binary instead (real scores):
+python scripts/shape_search.py --query examples/data/query.txt --database examples/data/test.db --no-use-mock --output results/test_script1_real
+✅ Search completed successfully (shapewarp)
+   Total hits: 1
+   Best score: 109.10
 
 # Test 2: Database Conversion
 python scripts/database_conversion.py --input examples/data/test_db.xml --output results/test_script2/converted.db
@@ -189,8 +195,11 @@ python scripts/reactivity_analysis.py --input examples/data/query.txt --output r
 ✅ Analysis completed successfully
    Entries analyzed: 1
    Total nucleotides: 100
+   Mean reactivity: 0.091
+   Coverage: 1.000
    Classification distribution:
      structured: 96
      intermediate: 3
      flexible: 1
+     (plus the output file paths: summary_statistics / nucleotide_classifications / sliding_window_analysis)
 ```

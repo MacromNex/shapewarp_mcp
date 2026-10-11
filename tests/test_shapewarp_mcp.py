@@ -778,6 +778,17 @@ def test_no_dead_cli_flags(script):
     assert not dead, f"{script} parses flags it never reads: {dead}"
 
 
+def test_docs_do_not_show_a_bare_success_for_mock_runs():
+    """The CLI marks mock runs; no user-facing doc may still quote a bare success."""
+    for doc in ["README.md", "scripts/README.md", "examples/README.md", "configs/README.md"]:
+        text = (ROOT / doc).read_text()
+        assert "✅ Search completed successfully\n" not in text, \
+            f"{doc} still shows the old, unmarked success headline"
+        if "Search completed successfully" in text:
+            assert "shapewarp" in text.split("Search completed successfully")[1][:40], \
+                f"{doc} quotes a success headline without the method marker"
+
+
 # ----------------------------------------------------------- docs guard ----
 
 def test_readme_tool_tables_match_signatures():
