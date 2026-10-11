@@ -591,6 +591,26 @@ def test_readme_documents_every_script_flag(script):
     assert not missing, f"{script}: flags missing from README: {missing}"
 
 
+@pytest.mark.parametrize("config_name", [
+    "shape_search_config.json",
+    "database_conversion_config.json",
+    "reactivity_analysis_config.json",
+])
+def test_configs_readme_snippet_matches_file(config_name):
+    """The JSON snippet in configs/README.md must mirror the shipped file."""
+    from scripts.lib.io import flatten_config
+
+    readme = (ROOT / "configs" / "README.md").read_text()
+    m = re.search(rf"### {re.escape(config_name)}\n.*?```json\n(.*?)\n```",
+                  readme, re.S)
+    assert m, f"no JSON snippet for {config_name} in configs/README.md"
+    snippet = json.loads(m.group(1))
+    real = json.loads((ROOT / "configs" / config_name).read_text())
+    assert flatten_config(snippet) == flatten_config(real), (
+        f"{config_name} snippet drifted from the file: "
+        f"{sorted(flatten_config(snippet))} vs {sorted(flatten_config(real))}")
+
+
 # ----------------------------------------------------------- docs guard ----
 
 def test_readme_tool_tables_match_signatures():

@@ -15,7 +15,8 @@ Configuration files for SHAPEwarp MCP scripts, extracted from original use case 
 
 ### default_config.json
 **Not loaded by any script** (kept as a reference template; see 'Honoured
-keys' below). It is *not* merged into the per-script configs:
+keys' below). It is *not* merged into the per-script configs. The excerpt
+below is illustrative - `configs/default_config.json` is the source of truth:
 
 ```json
 {
@@ -37,18 +38,22 @@ keys' below). It is *not* merged into the per-script configs:
 ```
 
 ### shape_search_config.json
-Search-specific parameters:
+Search-specific parameters (mirrors the shipped file):
 
 ```json
 {
   "search": {
     "max_reactivity": 1.0,
     "max_align_overlap": 0.5,
+    "threads": null,
     "use_mock": true
+  },
+  "output": {
+    "format": "tsv"
   },
   "mock_settings": {
     "hits_per_query": 3,
-    "significant_pvalue_threshold": 1e-5
+    "significant_pvalue_threshold": 1e-05
   }
 }
 ```
