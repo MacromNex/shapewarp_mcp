@@ -208,7 +208,7 @@ CONFIG_SECTIONS = (
 )
 
 
-def flatten_config(raw: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+def flatten_config(raw: Optional[Union[Dict[str, Any], str, Path]]) -> Dict[str, Any]:
     """Flatten the documented nested config sections into flat keys.
 
     The shipped ``configs/*.json`` files group settings under sections such as
@@ -216,11 +216,17 @@ def flatten_config(raw: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     this the ``--config`` flag is silently ignored. Explicit top-level scalars
     win over values nested in a section; deeper dicts (e.g.
     ``classification.labels``) are left untouched.
+
+    ``raw`` may also be a path to a JSON file: the MCP tools forward their
+    ``config_file`` argument straight through, and it used to be passed as a
+    *string* to code expecting a dict.
     """
     if not raw:
         return {}
+    if isinstance(raw, (str, Path)):
+        raw = json.loads(Path(raw).read_text())
     if not isinstance(raw, dict):
-        raise ValueError("configuration must be a JSON object")
+        raise ValueError("configuration must be a JSON object or a path to one")
 
     flat: Dict[str, Any] = {}
     for section in CONFIG_SECTIONS:

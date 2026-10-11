@@ -26,13 +26,16 @@ from jobs.manager import job_manager
 mcp = FastMCP("shapewarp")
 
 
-def _mock_flag(use_mock: bool) -> dict:
+def _mock_flag(use_mock: Optional[bool]) -> dict:
     """Map the ``use_mock`` tool argument onto the script CLI switch.
 
     The scripts expose ``--use-mock/--no-use-mock`` (BooleanOptionalAction), so
     ``False`` must be sent as an explicit ``--no-use-mock`` flag rather than
-    being dropped from the command line.
+    being dropped from the command line. ``None`` means "not specified": emit
+    nothing so the config file / script default decides.
     """
+    if use_mock is None:
+        return {}
     return {"use-mock": True} if use_mock else {"no-use-mock": True}
 
 # ==============================================================================
@@ -117,7 +120,7 @@ def search_shape_profiles(
     config_file: Optional[str] = None,
     max_reactivity: Optional[float] = None,
     max_align_overlap: Optional[float] = None,
-    use_mock: bool = True
+    use_mock: Optional[bool] = None
 ) -> dict:
     """
     Search for structurally similar RNA sequences using SHAPE reactivity profiles.
@@ -132,7 +135,8 @@ def search_shape_profiles(
         config_file: Optional path to configuration JSON file
         max_reactivity: Maximum reactivity value threshold (default: 1.0)
         max_align_overlap: Maximum alignment overlap (default: 0.5)
-        use_mock: Use mock search results (default: True for testing)
+        use_mock: Use mock search results; omit to use the config file /
+            built-in default (mock)
 
     Returns:
         Dictionary with search results, statistics, and output file path
@@ -148,7 +152,10 @@ def search_shape_profiles(
             kwargs["max_reactivity"] = max_reactivity
         if max_align_overlap is not None:
             kwargs["max_align_overlap"] = max_align_overlap
-        kwargs["use_mock"] = use_mock
+        # Only forward what the caller actually set, otherwise the tool default
+        # would override the value from config_file.
+        if use_mock is not None:
+            kwargs["use_mock"] = use_mock
 
         result = run_shape_search(
             query_file=query_file,
@@ -170,8 +177,8 @@ def convert_database_format(
     input_file: str,
     output_file: Optional[str] = None,
     config_file: Optional[str] = None,
-    output_format: str = "binary",
-    use_mock: bool = True
+    output_format: Optional[str] = None,
+    use_mock: Optional[bool] = None
 ) -> dict:
     """
     Convert between SHAPEwarp database formats and analyze contents.
@@ -196,7 +203,11 @@ def convert_database_format(
     from scripts.database_conversion import run_database_conversion
 
     try:
-        kwargs = {"output_format": output_format, "use_mock": use_mock}
+        kwargs = {}
+        if output_format is not None:
+            kwargs["output_format"] = output_format
+        if use_mock is not None:
+            kwargs["use_mock"] = use_mock
 
         result = run_database_conversion(
             input_file=input_file,
@@ -217,8 +228,8 @@ def analyze_reactivity_profiles(
     input_file: str,
     output_dir: Optional[str] = None,
     config_file: Optional[str] = None,
-    normalize: bool = False,
-    window_size: int = 10,
+    normalize: Optional[bool] = None,
+    window_size: Optional[int] = None,
     classification_thresholds: Optional[List[float]] = None
 ) -> dict:
     """
@@ -231,8 +242,11 @@ def analyze_reactivity_profiles(
         input_file: Path to input file containing RNA sequences with SHAPE reactivities
         output_dir: Optional directory to save analysis results
         config_file: Optional path to configuration JSON file
-        normalize: Whether to normalize reactivity values (default: False)
-        window_size: Size of sliding window for analysis (default: 10)
+        normalize: Whether to normalize reactivity values; omit to use the
+            config file / built-in default (false)
+        window_size: Size of sliding window for analysis; omit for the
+            config file / built-in default (15); omit to use the
+            config file / built-in default (15)
         classification_thresholds: [low, high] reactivity cut-offs used to
             classify nucleotides as structured (below low), intermediate, or
             flexible (above high)
@@ -246,10 +260,11 @@ def analyze_reactivity_profiles(
     from scripts.reactivity_analysis import run_reactivity_analysis
 
     try:
-        kwargs = {
-            "normalize": normalize,
-            "window_size": window_size
-        }
+        kwargs = {}
+        if normalize is not None:
+            kwargs["normalize"] = normalize
+        if window_size is not None:
+            kwargs["window_size"] = window_size
         if classification_thresholds is not None:
             kwargs["classification_thresholds"] = list(classification_thresholds)
 
@@ -277,7 +292,7 @@ def submit_shape_search(
     database_file: str,
     output_dir: Optional[str] = None,
     config_file: Optional[str] = None,
-    use_mock: bool = True,
+    use_mock: Optional[bool] = None,
     job_name: Optional[str] = None
 ) -> dict:
     """
@@ -291,8 +306,8 @@ def submit_shape_search(
         database_file: Path to database file with reference structures
         output_dir: Directory to save outputs
         config_file: Optional path to configuration JSON file
-        use_mock: Use mock search results (default: True); False runs the
-            real SHAPEwarp binary
+        use_mock: Use mock search results; False runs the real SHAPEwarp
+            binary. Omit to use the config file / built-in default (mock)
         job_name: Optional name for the job (for easier tracking)
 
     Returns:
@@ -329,7 +344,7 @@ def submit_database_conversion(
     output_dir: Optional[str] = None,
     config_file: Optional[str] = None,
     output_format: Optional[str] = None,
-    use_mock: bool = True,
+    use_mock: Optional[bool] = None,
     job_name: Optional[str] = None
 ) -> dict:
     """
@@ -344,8 +359,8 @@ def submit_database_conversion(
         output_dir: Alternative directory to save outputs
         config_file: Optional path to configuration JSON file
         output_format: Output format ("binary", "csv", "json")
-        use_mock: Use the mock binary writer (default: True); False runs the
-            real SHAPEwarp DB dumper
+        use_mock: Use the mock binary writer; False runs the real SHAPEwarp
+            DB dumper. Omit to use the config file / built-in default
         job_name: Optional name for the job
 
     Returns:
@@ -378,8 +393,8 @@ def submit_reactivity_analysis(
     input_file: str,
     output_dir: Optional[str] = None,
     config_file: Optional[str] = None,
-    normalize: bool = False,
-    window_size: int = 10,
+    normalize: Optional[bool] = None,
+    window_size: Optional[int] = None,
     job_name: Optional[str] = None
 ) -> dict:
     """
@@ -392,7 +407,8 @@ def submit_reactivity_analysis(
         input_file: Path to input file containing RNA sequences with SHAPE reactivities
         output_dir: Directory to save outputs
         config_file: Optional path to configuration JSON file
-        normalize: Whether to normalize reactivity values
+        normalize: Whether to normalize reactivity values; omit for the
+            config file / built-in default (false)
         window_size: Size of sliding window for analysis
         job_name: Optional name for the job
 
@@ -412,7 +428,7 @@ def submit_reactivity_analysis(
     if normalize:
         # build_script_command emits booleans as bare store_true flags.
         args["normalize"] = True
-    if window_size != 10:
+    if window_size is not None:
         args["window-size"] = window_size
 
     return job_manager.submit_job(
@@ -430,7 +446,7 @@ def submit_batch_shape_search(
     input_files: List[str],
     database_file: str,
     output_dir: Optional[str] = None,
-    use_mock: bool = True,
+    use_mock: Optional[bool] = None,
     job_name: Optional[str] = None
 ) -> dict:
     """
@@ -446,7 +462,8 @@ def submit_batch_shape_search(
         input_files: List of query file paths to process
         database_file: Path to database file with reference structures
         output_dir: Directory to save all outputs
-        use_mock: Use mock search results (default: True)
+        use_mock: Use mock search results; omit for the config file /
+            built-in default (mock)
         job_name: Optional name for the batch job
 
     Returns:

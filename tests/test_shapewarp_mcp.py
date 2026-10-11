@@ -164,6 +164,60 @@ def test_to_jsonable_handles_dataframes_and_nan():
     json.dumps(out)  # must not raise
 
 
+# ------------------------------------------------------- MCP tool config ----
+
+def test_mcp_config_file_is_honoured(tmp_path):
+    """config_file used to be forwarded as a *path* to code expecting a dict."""
+    from src.server import analyze_reactivity_profiles
+
+    cfg = tmp_path / "cfg.json"
+    cfg.write_text(json.dumps({"processing": {"normalize": True},
+                               "analysis": {"window_size": 20}}))
+    result = analyze_reactivity_profiles(str(QUERY), config_file=str(cfg))
+    assert result["status"] == "success", result
+    assert result["metadata"]["config"]["normalize"] is True
+    assert result["metadata"]["config"]["window_size"] == 20
+
+
+def test_mcp_explicit_args_override_config_file(tmp_path):
+    from src.server import analyze_reactivity_profiles
+
+    cfg = tmp_path / "cfg.json"
+    cfg.write_text(json.dumps({"analysis": {"window_size": 20}}))
+    result = analyze_reactivity_profiles(str(QUERY), config_file=str(cfg),
+                                         window_size=5)
+    assert result["metadata"]["config"]["window_size"] == 5
+
+
+def test_mcp_defaults_do_not_clobber_config(tmp_path):
+    """The tool must not force use_mock/output_format over the config file."""
+    from src.server import search_shape_profiles
+
+    cfg = tmp_path / "cfg.json"
+    cfg.write_text(json.dumps({"search": {"use_mock": False},
+                               "output": {"format": "csv"}}))
+    result = search_shape_profiles(str(QUERY), str(DATABASE), config_file=str(cfg))
+    assert result["metadata"]["config"]["use_mock"] is False
+    assert result["metadata"]["config"]["output_format"] == "csv"
+    assert result["metadata"]["search_method"] == "shapewarp"
+
+
+def test_mcp_defaults_match_script_defaults():
+    from src.server import analyze_reactivity_profiles, search_shape_profiles
+
+    default_window = analyze_reactivity_profiles(str(QUERY))["metadata"]["config"]["window_size"]
+    assert default_window == 15, "MCP tool default must match the script default"
+    assert search_shape_profiles(str(QUERY), str(DATABASE))["metadata"]["search_method"] == "mock"
+
+
+def test_flatten_config_accepts_a_path(tmp_path):
+    from scripts.lib.io import flatten_config
+
+    cfg = tmp_path / "cfg.json"
+    cfg.write_text(json.dumps({"search": {"max_reactivity": 2.5}}))
+    assert flatten_config(str(cfg))["max_reactivity"] == 2.5
+
+
 # ------------------------------------------------------------------ CLI ----
 
 def test_cli_bad_input_exits_nonzero():

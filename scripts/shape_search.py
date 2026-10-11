@@ -132,22 +132,25 @@ def run_shape_search(
     # Analyze results
     summary = analyze_search_results(results_df, config)
 
-    # Save output if requested. 'output.format' in the shipped config flattens
-    # to 'format'; support both spellings (tsv/csv/json).
+    # 'output.format' is the documented spelling (it flattens to 'format');
+    # DEFAULT_CONFIG carries the internal 'output_format'. Resolve it even when
+    # no output directory was given, and record the effective value so callers
+    # can see what was really used.
+    output_format = str(
+        config.get("format", config.get("output_format", "tsv"))
+    ).lower()
+    if output_format not in ("tsv", "csv", "json"):
+        raise ValueError(
+            f"Unsupported output_format {output_format!r}: expected "
+            "'tsv', 'csv' or 'json'"
+        )
+    config["output_format"] = output_format
+
+    # Save output if requested
     output_file = None
     if output_dir:
         output_dir = Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
-        # 'output.format' is the documented spelling (flattened to 'format');
-        # DEFAULT_CONFIG carries the internal 'output_format'.
-        output_format = str(
-            config.get("format", config.get("output_format", "tsv"))
-        ).lower()
-        if output_format not in ("tsv", "csv", "json"):
-            raise ValueError(
-                f"Unsupported output_format {output_format!r}: expected "
-                "'tsv', 'csv' or 'json'"
-            )
         output_file = output_dir / f"search_results.{output_format}"
         save_dataframe(results_df, output_file, format=output_format)
 
