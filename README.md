@@ -157,18 +157,28 @@ python scripts/reactivity_analysis.py \
 ### Option 1: Using fastmcp (Recommended)
 
 ```bash
-# Install MCP server for Claude Code
-fastmcp install claude-code src/server.py --name SHAPEwarp
+# Install MCP server for Claude Code. FastMCP 4 registers the server as
+# 'uv run --with <deps> fastmcp run <server>', so the runtime dependencies
+# have to be listed here too - otherwise the server handshakes but every
+# tool call dies with "No module named 'pandas'".
+fastmcp install claude-code src/server.py --name SHAPEwarp \
+    --with pandas --with numpy
 ```
+
+Requires `uv` on `PATH`.
 
 ### Option 2: Manual Installation for Claude Code
 
 ```bash
-# Add MCP server to Claude Code
+# Register the server (writes the local project scope in ~/.claude.json)
 claude mcp add SHAPEwarp -- $(pwd)/env/bin/python $(pwd)/src/server.py
 
-# Verify installation
-claude mcp list
+# Inspect the registration and verify the server handshakes
+claude mcp get SHAPEwarp
+claude mcp list            # -> SHAPEwarp: ... - ✔ Connected
+
+# Remove it again
+claude mcp remove SHAPEwarp
 ```
 
 ### Option 3: Configure in settings.json
