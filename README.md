@@ -302,8 +302,8 @@ These tools return a job_id for tracking (> 10 minutes if large datasets):
 | Tool | Description | Parameters |
 |------|-------------|------------|
 | `submit_shape_search` | Background SHAPE profile search | `query_file`, `database_file`, `output_dir`, `config_file`, `use_mock`, `job_name` |
-| `submit_database_conversion` | Background database conversion | `input_file`, `output_file`, `job_name` |
-| `submit_reactivity_analysis` | Background reactivity analysis | `input_file`, `output_dir`, `job_name` |
+| `submit_database_conversion` | Background database conversion | `input_file`, `output_file`, `output_dir`, `config_file`, `output_format`, `use_mock`, `job_name` |
+| `submit_reactivity_analysis` | Background reactivity analysis | `input_file`, `output_dir`, `config_file`, `normalize`, `window_size`, `job_name` |
 | `submit_batch_shape_search` | Batch search multiple query files | `input_files`, `database_file`, `output_dir`, `use_mock`, `job_name` |
 
 ### Job Management Tools

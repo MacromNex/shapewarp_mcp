@@ -6,7 +6,9 @@ batch aggregation and the real-binary plumbing.
 """
 
 import asyncio
+import inspect
 import json
+import re
 import subprocess
 import sys
 import time
@@ -364,6 +366,30 @@ def test_real_mode_without_binary_fails_loudly():
 
     with pytest.raises(ShapewarpBinaryNotFound):
         run_shape_search(QUERY, DATABASE, use_mock=False)
+
+
+# ----------------------------------------------------------- docs guard ----
+
+def test_readme_tool_tables_match_signatures():
+    """The Available Tools tables must list exactly the real parameters."""
+    from src.server import mcp
+
+    sig = {t.name: list(inspect.signature(t.fn).parameters)
+           for t in asyncio.run(mcp.list_tools())}
+    text = (ROOT / "README.md").read_text()
+    assert not [n for n in sig if f"`{n}`" not in text], "README omits some tools"
+
+    # The five job tools are documented without a parameter column; the other
+    # rows must list exactly the real parameters, in order.
+    checked = 0
+    for line in text.splitlines():
+        m = re.match(r"\| `([a-z_]+)` \|.*\| (.*) \|$", line)
+        if not m or m.group(1) not in sig:
+            continue
+        documented = [p.strip().strip("`") for p in m.group(2).split(",")]
+        assert documented == sig[m.group(1)], (m.group(1), documented, sig[m.group(1)])
+        checked += 1
+    assert checked >= 7, f"only {checked} parameterised tool rows parsed"
 
 
 # ------------------------------------------------------------- transport ----
