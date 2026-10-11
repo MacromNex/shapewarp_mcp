@@ -6,7 +6,6 @@ Tests basic functionality without complex imports.
 
 import os
 import sys
-import subprocess
 import json
 from pathlib import Path
 from datetime import datetime
