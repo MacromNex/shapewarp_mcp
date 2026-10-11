@@ -266,7 +266,10 @@ def analyze_search_results(results_df: pd.DataFrame,
         config: Configuration dictionary
 
     Returns:
-        Dictionary with summary statistics
+        Dictionary with summary statistics. ``best_score`` is the highest
+        score and ``best_pvalue`` the smallest p-value across all hits (they
+        may belong to different hits); ``best_hit`` ties the score, p-value
+        and e-value of the top-scoring hit together.
     """
     if results_df.empty:
         return {
@@ -274,7 +277,8 @@ def analyze_search_results(results_df: pd.DataFrame,
             "significant_hits": 0,
             "queries_with_hits": 0,
             "best_score": None,
-            "best_pvalue": None
+            "best_pvalue": None,
+            "best_hit": None,
         }
 
     # Count significant hits based on p-value threshold
@@ -284,12 +288,24 @@ def analyze_search_results(results_df: pd.DataFrame,
     # Get unique queries that have hits
     unique_queries = results_df['query'].nunique()
 
+    # 'best_score' is the highest score and 'best_pvalue' the smallest p-value;
+    # the two can come from *different* hits, so also report the hit that owns
+    # the best score (bug reported from a live MCP session).
+    top_row = results_df.loc[results_df['score'].idxmax()]
+
     summary = {
         "total_hits": len(results_df),
         "significant_hits": len(significant_hits),
         "queries_with_hits": unique_queries,
         "best_score": float(results_df['score'].max()) if len(results_df) > 0 else None,
         "best_pvalue": float(results_df['pvalue'].min()) if len(results_df) > 0 else None,
+        "best_hit": {
+            "query": str(top_row['query']),
+            "db_entry": str(top_row['db_entry']),
+            "score": float(top_row['score']),
+            "pvalue": float(top_row['pvalue']),
+            "evalue": float(top_row['evalue']),
+        },
         "score_stats": {
             "mean": float(results_df['score'].mean()),
             "median": float(results_df['score'].median()),
@@ -413,8 +429,13 @@ def main():
         print(f"   Total hits: {result['summary']['total_hits']}")
         print(f"   Significant hits: {result['summary']['significant_hits']}")
         if result['summary']['best_score']:
-            print(f"   Best score: {result['summary']['best_score']:.2f}")
-            print(f"   Best p-value: {result['summary']['best_pvalue']:.2e}")
+            print(f"   Best score (max): {result['summary']['best_score']:.2f}")
+            print(f"   Best p-value (min, may be a different hit): "
+                  f"{result['summary']['best_pvalue']:.2e}")
+            hit = result['summary'].get('best_hit')
+            if hit:
+                print(f"   Top hit: {hit['query']} -> {hit['db_entry']} "
+                      f"score={hit['score']:.2f} pvalue={hit['pvalue']:.2e}")
 
         if result['output_file']:
             print(f"   Results saved: {result['output_file']}")

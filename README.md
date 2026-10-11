@@ -347,7 +347,10 @@ Use search_shape_profiles to search @examples/data/query.txt against @examples/d
 
 **Expected Output:**
 - `search_results.tsv`: TSV file with search hits, scores, and p-values
-- Search statistics: queries processed, total hits, best scores
+- Search statistics: queries processed, total hits, and
+  `best_score` (highest score), `best_pvalue` (smallest p-value - may belong
+  to a different hit) plus `best_hit` (query/db_entry/score/pvalue/evalue of
+  the top-scoring hit, so the two are never conflated)
 
 ### Example 2: Database Format Conversion
 

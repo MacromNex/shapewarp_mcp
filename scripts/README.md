@@ -107,6 +107,11 @@ TGACGCTCAGGTGCGAAAGCGTGGGGAGCAAACAGGATTAGATACCCTGGTAGTCCACGCCGTAAACGATGTCGACTTGG
 (The 12 columns match `save_dataframe` output from `shape_search.py`, which
 is the same schema the real SHAPEwarp `results.out` is normalised into.)
 
+In the returned summary, `best_score` is the highest score and
+`best_pvalue` the smallest p-value - they can come from different hits -
+while `best_hit` carries the query/db_entry/score/pvalue/evalue of the
+top-scoring hit.
+
 ### Analysis Results (CSV)
 - `summary_statistics.csv`: Per-entry statistics (mean reactivity, coverage, etc.)
 - `nucleotide_classifications.csv`: Per-nucleotide analysis with structural classifications

@@ -342,6 +342,31 @@ def test_cli_marks_mock_results():
     assert "MOCK" not in out and "shapewarp" in out
 
 
+def test_summary_best_hit_is_tied_to_the_top_score():
+    """best_score/best_pvalue are independent stats; best_hit ties them."""
+    from scripts.shape_search import run_shape_search
+
+    result = run_shape_search(QUERY, DATABASE)
+    summary = result["summary"]
+    top = max(result["results"], key=lambda r: r["score"])
+
+    assert summary["best_hit"]["db_entry"] == top["db_entry"]
+    assert summary["best_hit"]["score"] == top["score"]
+    assert summary["best_hit"]["pvalue"] == top["pvalue"]
+    assert summary["best_hit"]["evalue"] == top["evalue"]
+    # best_pvalue is documented as the *minimum* p-value, not the top hit's
+    assert summary["best_pvalue"] == min(r["pvalue"] for r in result["results"])
+
+
+def test_summary_best_hit_absent_when_no_hits():
+    from scripts.shape_search import analyze_search_results
+
+    import pandas as pd
+
+    summary = analyze_search_results(pd.DataFrame(), {})
+    assert summary["best_hit"] is None and summary["best_score"] is None
+
+
 # ----------------------------------------------------------------- mock ----
 
 def test_short_query_mock_does_not_crash():
