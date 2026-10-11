@@ -51,39 +51,54 @@ def parse_shape_query_file(file_path: Union[str, Path]) -> List[Dict[str, Any]]:
 
     query_entries = []
 
-    try:
-        with open(file_path, 'r') as f:
-            lines = f.readlines()
+    with open(file_path, 'r') as f:
+        lines = f.readlines()
 
-        # Parse entries (4 lines per entry: id, sequence, reactivities, blank line)
-        for i in range(0, len(lines), 4):
-            if i + 2 >= len(lines):
-                break
+    # Entries are 4 lines each: id, sequence, comma-separated reactivities,
+    # blank separator. Malformed input must be reported, not silently skipped:
+    # the shipped query_truncated_*/query_empty_sequence/query_invalid_reactivity
+    # fixtures exist precisely to prove that.
+    for start in range(0, len(lines), 4):
+        block = lines[start:start + 4]
+        if not any(line.strip() for line in block):
+            continue  # trailing blank separator
 
-            entry_id = lines[i].strip()
-            sequence = lines[i + 1].strip()
-            reactivities_str = lines[i + 2].strip()
+        if len(block) < 3 or not block[0].strip() or not block[1].strip():
+            raise ValueError(
+                f"Error parsing query file {file_path}: incomplete entry near "
+                f"line {start + 1} (expected '<id>', '<sequence>', "
+                f"'<reactivities>' followed by a blank line)"
+            )
 
-            # Skip empty entries
-            if not entry_id or not sequence or not reactivities_str:
-                continue
+        entry_id = block[0].strip()
+        sequence = block[1].strip()
+        reactivities_str = block[2].strip()
 
-            # Parse reactivities (handle NaN values)
-            reactivities = []
-            for r in reactivities_str.split(','):
-                try:
-                    reactivities.append(float(r))
-                except ValueError:
-                    reactivities.append(np.nan)
+        if not reactivities_str:
+            raise ValueError(
+                f"Error parsing query file {file_path}: entry {entry_id!r} "
+                f"(line {start + 3}) has an empty reactivity list"
+            )
 
-            query_entries.append({
-                'id': entry_id,
-                'sequence': sequence,
-                'reactivities': reactivities
-            })
+        reactivities = []
+        for token in reactivities_str.split(','):
+            token = token.strip()
+            try:
+                reactivities.append(float(token))
+            except ValueError:
+                raise ValueError(
+                    f"Error parsing query file {file_path}: entry {entry_id!r} "
+                    f"has a non-numeric reactivity {token!r} (use a number or NaN)"
+                ) from None
 
-    except Exception as e:
-        raise ValueError(f"Error parsing query file {file_path}: {e}")
+        query_entries.append({
+            'id': entry_id,
+            'sequence': sequence,
+            'reactivities': reactivities
+        })
+
+    if not query_entries:
+        raise ValueError(f"Error parsing query file {file_path}: no entries found")
 
     return query_entries
 

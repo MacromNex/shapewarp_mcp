@@ -101,6 +101,37 @@ def test_cli_writes_result_json(tmp_path):
     assert payload["metadata"]["num_entries"] == 1
 
 
+# ------------------------------------------------------ malformed input ----
+
+@pytest.mark.parametrize("fixture", [
+    "query_empty_sequence",
+    "query_truncated_sequence",
+    "query_truncated_reactivities",
+    "query_invalid_reactivity",
+])
+def test_malformed_query_fixtures_are_rejected(fixture):
+    """The shipped 'error case' fixtures must not be accepted silently."""
+    from scripts.shape_search import run_shape_search
+
+    with pytest.raises(ValueError):
+        run_shape_search(EXAMPLES / f"{fixture}.txt", DATABASE)
+
+
+@pytest.mark.parametrize("fixture", ["query", "query_align", "valid_query"])
+def test_valid_query_fixtures_still_parse(fixture):
+    from scripts.shape_search import run_shape_search
+
+    result = run_shape_search(EXAMPLES / f"{fixture}.txt", DATABASE)
+    assert result["summary"]["total_hits"] >= 1
+
+
+def test_malformed_fixture_exits_nonzero_on_the_cli():
+    proc = _run(["scripts/shape_search.py", "--query",
+                 str(EXAMPLES / "query_invalid_reactivity.txt"),
+                 "--database", str(DATABASE)])
+    assert proc.returncode != 0, proc.stdout
+
+
 # ----------------------------------------------------------------- mock ----
 
 def test_short_query_mock_does_not_crash():
