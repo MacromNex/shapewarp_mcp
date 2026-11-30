@@ -1,0 +1,29 @@
+{
+  "mcp_name": "shapewarp_mcp",
+  "image": "shapewarp_mcp:latest",
+  "image_size": "1.54GB",
+  "gpu": false,
+  "docker_args": [],
+  "docker_volumes": [],
+  "weights_baked": [],
+  "smoke_test": {
+    "initialize": "pass",
+    "tools_list": 12,
+    "sync_call": {
+      "tool": "convert_database_format",
+      "result": "pass",
+      "evidence": "{\"status\": \"success\", \"database_info\": {\"transcripts\": [{\"id\": \"Saccharomyces.cerevisiae_rc:URS00005F2C2D_18S\", \"length\": 1924, ...}]}}"
+    },
+    "async_job": {
+      "tool": "submit_reactivity_analysis",
+      "result": "pass"
+    }
+  },
+  "known_issues": [
+    "src/server.py:130,180,228,425 use 'from scripts.<x> import ...', which only works with MCP_ROOT on sys.path (fails locally with 'No module named scripts'); the image sets PYTHONPATH=/app.",
+    "search_shape_profiles and analyze_reactivity_profiles return pandas DataFrames -> 'Unable to serialize unknown type: <class pandas.core.frame.DataFrame>'. Pre-existing tool bug.",
+    "scripts/shape_search.py:105-114 always returns generate_mock_search_results (mock hits); scripts/database_conversion.py:100-108 always writes a mock binary database. The SHAPEwarp Rust binary is never called, so it is not built in the image.",
+    "get_job_result fails for completed reactivity jobs: \"[Errno 21] Is a directory: '/app/jobs/<id>/output.json'\" (script treats --output_file as an output directory)."
+  ],
+  "status": "success"
+}
